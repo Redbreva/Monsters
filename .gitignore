@@ -1,0 +1,17 @@
+# SwiftPM build & IDE artifacts
+.build/
+.swiftpm/
+Package.resolved
+*.xcodeproj
+*.xcworkspace
+*.xcuserdata
+
+# macOS metadata
+.DS_Store
+**/.DS_Store
+
+# Bundled app & release artifacts
+Monsters.app/
+*.iconset/
+assets/AppIcon.icns
+dist/
