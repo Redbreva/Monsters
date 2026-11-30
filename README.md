@@ -1,32 +1,49 @@
-# Monsters (Space Panic Edition — macOS Native)
+# Monsters (*Space Panic* Edition)
 
-A standalone, native macOS recreation of the BBC Micro classic **Monsters** (Acornsoft / *Space Panic* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
+A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Monsters** (*Space Panic* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
-## Features
+![Title screen](docs/00_title.png)
 
-- **Authentic *Monsters / Space Panic* Gameplay**:
-  - **6-Floor Steel Girder & Ladder Arena** with 6 staggered level layouts and cycling level color palettes.
-  - **Dig & Fill Trap Strategy**: Dig holes anywhere except ladder junctions and the bottom bedrock floor; lure monsters in, then fill the hole to drop them!
-  - **3 Monster Tiers & Multi-Floor Cascades**:
-    - **Red Monster**: 1-floor drop kills (`100 pts`).
-    - **Green Boss**: Survives 1-floor drop (stunned); requires **2-floor** aligned drop (`200 × floors`).
-    - **Blue Super Boss**: Survives 2-floor drop; requires **3-floor** aligned drop (`300 × floors`).
-    - Falling monsters also crush any monster directly below on impact (`+200 pts` chain bonus).
-  - **Oxygen Timer & Bonus**: Drains continuously with low-oxygen alert; remaining oxygen converts to bonus points on level clear; Extra Life at `5,000` pts and every `15,000` pts thereafter; persistent Top-8 3-initial high-score table (`~/Library/Application Support/Monsters/highscores.json`).
-- **Modern 5-Pass Retina PBR Metal Renderer**:
-  - `1800×1920` `rgba16Float` HDR offscreen pipeline up to 120 FPS with a procedural `2048×2048` normal-mapped material & articulated sprite atlas (realistic human miner with excavation shovel, wide squat horned *Space Panic* monsters, riveted steel I-beams, glowing molten trap cuts, tubular metallic ladders).
-  - Multi-layer orbital station backdrop (cosmic nebula, twinkling stars, sunlit ringed planet, industrial hull panels, volumetric skylight shafts, and reactor chasm glow), up to 32 real-time dynamic point lights, particle/shockwave VFX, separable Gaussian HDR bloom + ACES filmic tone mapping, and Retina `CoreText` frosted-glass HUD panels.
-  - 3 display modes (`G` or **View** menu): **Modern HD**, **Neo-Arcade CRT**, and **Ultra Crisp**.
-- **Native 48 kHz Stereo BBC/Arcade Audio**:
-  - Real-time procedural synthesis: girder footsteps, ladder clinks, LFSR digging & filling sounds, frantic trapped-monster warble, descending fall slide-whistle, low-oxygen beeps, and level/oxygen chimes.
-- **Full Multi-Device Controls**:
-  - **Mouse / Trackpad**: Guide the Hero toward the cursor (moves horizontally and climbs nearby ladders above/below); Left-click (hold) = Smart Dig/Fill, Right-click (hold) = Fill.
-  - **Keyboard**: `Arrow Keys` or `WASD` move/climb, `Space`/`Return` Smart Dig/Fill, `J`/`Q`/`1` Dig, `K`/`E`/`2` Fill, `P`/`Esc` Pause, `G` Display Mode, `M` Mute, `F` Fullscreen.
-  - **PS5 DualSense / DualShock 4 & Xbox Wireless (Bluetooth)**: Stick or D-pad to move/climb; `Square`/`X` or `L1`/`LB` or `L2`/`LT` to Dig; `Circle`/`B` or `R1`/`RB` or `R2`/`RT` to Fill; `Cross`/`A` for Smart Dig/Fill; `Options`/`Menu` to Pause; plus `CoreHaptics` rumble and dynamic DualSense lightbar colors.
+## Visual & Audio Presentation
 
-## Download Prebuilt Release
+Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) and high-resolution procedural Core Graphics vector art:
 
-Download `Monsters-v2.0-macOS-arm64.dmg` (or `.zip`) from [GitHub Releases](https://github.com/Redbreva/Monsters/releases), open it, and drag **Monsters.app** to **Applications** (since it is ad-hoc signed, right-click → **Open** on first launch if Gatekeeper prompts).
+- **Illustrated Procedural Characters & Structures**: Articulated EVA Space Miner with curved gold-visor helmet, twin O2 pack, and plasma excavation spade (`walk`, `climb`, `dig`, `fill`), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** with patrolling, trapped, falling, and stunned poses), riveted Warren-truss steel decks with molten plasma-cut trap openings, hazard-striped floor 5 bedrock, and a riveted metallic **MONSTERS** marquee logo.
+- **Orbital Mining Station & Dynamic Lighting**: Procedural deep-space cosmos, twinkling starfield, ringed gas-giant planet, station hull ribs, skylight beams, reactor pit glow, and up to 6 dynamic point lights illuminating the backdrop from plasma cuts, suit headlamps, trapped monsters, and chain-crush explosions.
+- **Three Display Modes** (`G` key or Display menu):
+  - **Modern HD** — HDR bloom, subtle edge chromatic aberration, vignette, and fine film grain
+  - **Arcade CRT** — barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
+  - **8-Colour Micro** — 320×256 ordered Bayer dithering into the authentic 8-colour BBC Micro primary palette
+- **Real-Time 48 kHz Chip Synthesiser**: Band-limited polyBLEP square and LFSR-noise voices with hall reverb, original arcade title theme, frantic trapped-monster warble, digging/filling SFX, and cascading fall whistles.
+
+| Level 1 — Acorn Cyan Steel | Level 2 — Emerald Foundry |
+| --- | --- |
+| ![Level 1](docs/02_level1.png) | ![Level 2](docs/03_level2_emerald.png) |
+
+| Level 4 — Amber Scaffolding | Level 3 — Crimson Reactor (CRT) |
+| --- | --- |
+| ![Level 4](docs/04_level4_amber.png) | ![Arcade CRT](docs/10_crt.png) |
+
+| 8-Colour Micro | |
+| --- | --- |
+| ![8-Colour Micro](docs/11_micro.png) | |
+
+## Classic Arcade Gameplay (`MonstersCore`)
+
+- **6-Floor Steel Girder & Ladder Arena** with 6 staggered sector layouts and cycling sector colour palettes.
+- **Dig & Fill Trap Strategy**: Dig floor traps anywhere except ladder junctions and bedrock floor 5; lure monsters into the breach, then fill the hole to drop them!
+- **3 Monster Tiers & Multi-Floor Cascades**:
+  - **Red Chomper**: 1-floor drop kills (`100 pts`).
+  - **Green Brute Boss**: Survives 1-floor drop (stunned); requires **2-floor** aligned drop (`200 × floors`).
+  - **Blue Apex Super Boss**: Survives 2-floor drop; requires **3-floor** aligned drop (`300 × floors`).
+  - Falling monsters crush any monster directly below on impact (`+200 pts` chain bonus).
+- **Oxygen Timer & Bonus**: Remaining oxygen converts into bonus points on sector clear; Extra Miner at `5,000` pts and every `15,000` pts thereafter.
+
+## Controls
+
+- **Keyboard**: `Arrows` / `WASD` walk & climb, `Space` / `Return` Smart Dig/Fill, `J` / `Q` / `1` Dig, `K` / `E` / `2` Fill, `P` / `Esc` pause, `G` cycle display mode, `M` mute, `F` fullscreen.
+- **Mouse / Trackpad**: Cursor guides Hero horizontally and climbs nearby ladders; Left-click (hold) = Smart Dig/Fill, Right-click (hold) = Fill.
+- **PS5 DualSense / DualShock 4 / Xbox Controller**: Stick or D-pad walk & climb, `Cross`/`A` Smart Dig/Fill, `Square`/`X`/`L1`/`L2` Dig, `Circle`/`B`/`R1`/`R2` Fill, `Options`/`Menu` pause, plus `CoreHaptics` rumble and DualSense lightbar status feedback.
 
 ## Building & Running
 
@@ -36,6 +53,14 @@ open "Monsters.app"
 ```
 
 ### Run Unit Tests
+
 ```zsh
 swift test
+```
+
+### Render Screenshots & Icon
+
+```zsh
+.build/release/MonstersApp --snapshot snapshots
+.build/release/MonstersApp --icon assets/AppIcon.png
 ```

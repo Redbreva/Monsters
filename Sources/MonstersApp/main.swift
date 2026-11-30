@@ -1,92 +1,189 @@
 import AppKit
-import Foundation
-import Metal
+import MetalKit
 import MonstersCore
 
-private func savePreviewPNG(_ cgImage: CGImage, to url: URL) throws {
-    let rep = NSBitmapImageRep(cgImage: cgImage)
-    guard let pngData = rep.representation(using: .png, properties: [:]) else {
-        throw NSError(domain: "MonstersPreview", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to encode PNG"])
+/// Metal view forwarding keyboard, mouse, and trackpad events to InputManager.
+final class GameView: MTKView {
+    weak var inputManager: InputManager?
+    var hideCursor = false {
+        didSet {
+            if hideCursor != oldValue { window?.invalidateCursorRects(for: self) }
+        }
     }
-    try pngData.write(to: url)
+    private let blankCursor: NSCursor = {
+        let img = NSImage(size: NSSize(width: 1, height: 1))
+        return NSCursor(image: img, hotSpot: .zero)
+    }()
+
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: hideCursor ? blankCursor : .arrow)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for t in trackingAreas { removeTrackingArea(t) }
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect, .mouseEnteredAndExited,
+                                                               .cursorUpdate],
+                                       owner: self, userInfo: nil))
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        if hideCursor { blankCursor.set() } else { NSCursor.arrow.set() }
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.command) { super.keyDown(with: event); return }
+        inputManager?.keyDown(event.keyCode, characters: event.isARepeat ? nil : event.charactersIgnoringModifiers)
+    }
+
+    override func keyUp(with event: NSEvent) { inputManager?.keyUp(event.keyCode) }
+
+    private func point(_ e: NSEvent) -> CGPoint { convert(e.locationInWindow, from: nil) }
+
+    override func mouseMoved(with event: NSEvent) {
+        inputManager?.mouseMoved(to: point(event), delta: hypot(event.deltaX, event.deltaY))
+    }
+    override func mouseDragged(with event: NSEvent) { mouseMoved(with: event) }
+    override func rightMouseDragged(with event: NSEvent) { mouseMoved(with: event) }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        let which = event.modifierFlags.contains(.control) ? 1 : 0
+        inputManager?.mouseMoved(to: point(event), delta: 10)
+        inputManager?.mouseButton(which, down: true)
+    }
+    override func mouseUp(with event: NSEvent) {
+        inputManager?.mouseButton(0, down: false)
+        inputManager?.mouseButton(1, down: false)
+    }
+    override func rightMouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        inputManager?.mouseMoved(to: point(event), delta: 10)
+        inputManager?.mouseButton(1, down: true)
+    }
+    override func rightMouseUp(with event: NSEvent) { inputManager?.mouseButton(1, down: false) }
 }
 
-@MainActor
-private func runPreviewExport(outputDir: String) -> Never {
-    guard let device = MTLCreateSystemDefaultDevice(),
-          let renderer = MetalRenderer(device: device, colorPixelFormat: .bgra8Unorm) else {
-        fputs("Failed to initialize Metal GPU preview renderer\n", stderr)
-        exit(1)
-    }
+final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameSceneHost, NSWindowDelegate {
+    var window: NSWindow!
+    var view: GameView!
+    var renderer: Renderer!
+    var scene: GameScene!
+    let input = InputManager()
+    let audio = AudioEngine()
+    let frame = FrameData()
+    var lastTime = CACurrentMediaTime()
 
-    let outURL = URL(fileURLWithPath: outputDir, isDirectory: true)
-    try? FileManager.default.createDirectory(at: outURL, withIntermediateDirectories: true)
-
-    let size = CGSize(width: 900, height: 960)
-
-    // 1. Title screen preview
-    let titleEngine = GameEngine()
-    guard let titleImg = renderer.renderOffscreenImage(engine: titleEngine, time: 2.4, pixelSize: size) else {
-        fputs("Failed to render title preview\n", stderr)
-        exit(1)
-    }
-
-    // 2. Active gameplay showcase preview (Level 1 + Red/Green/Blue monsters + open hole + sparks + floating score)
-    let playEngine = GameEngine()
-    playEngine.clearForTesting(level: 1)
-    playEngine.addPointsForTesting(2_450)
-    playEngine.setHoleForTesting(floor: 1, col: 6, progress: 1.0)
-    playEngine.setHoleForTesting(floor: 2, col: 11, progress: 0.55)
-    let trappedId = playEngine.spawnTestMonster(kind: .red, floor: 1, col: 5, dirX: 1, speed: 120.0)
-    for _ in 0..<24 {
-        playEngine.update(dt: 1.0 / 60.0)
-        if let m = playEngine.monsters.first(where: { $0.id == trappedId }), case .trapped = m.state {
-            break
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard let device = MTLCreateSystemDefaultDevice(), let r = Renderer(device: device) else {
+            let alert = NSAlert()
+            alert.messageText = "Monsters requires a Metal graphics device."
+            alert.runModal()
+            NSApp.terminate(nil)
+            return
         }
-    }
-    // Showcase a mid-flight falling monster + patrol monsters + live dig sparks
-    playEngine.setHoleForTesting(floor: 0, col: 11, progress: 1.0)
-    let greenDrop = playEngine.spawnTestMonster(kind: .green, floor: 0, col: 10, dirX: 1, speed: 120.0)
-    for _ in 0..<24 {
-        playEngine.update(dt: 1.0 / 60.0)
-        if let m = playEngine.monsters.first(where: { $0.id == greenDrop }), case .trapped = m.state {
-            break
-        }
-    }
-    playEngine.spawnTestMonster(kind: .green, floor: 0, col: 4, dirX: 1, speed: 75.0)
-    playEngine.spawnTestMonster(kind: .blue, floor: 3, col: 7, dirX: 1, speed: 82.0)
-    playEngine.spawnTestMonster(kind: .red, floor: 4, col: 13, dirX: -1, speed: 75.0)
-    // Position miner on floor 2 col 10 digging adjacent col 11 using smartActionHeld to verify smart-dig!
-    playEngine.setPlayerForTesting(floor: 2, col: 10, facing: 1)
-    for _ in 0..<18 {
-        playEngine.update(dt: 1.0 / 60.0, input: PlayerInput(smartActionHeld: true))
+        renderer = r
+        buildMenu()
+
+        let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let w = min(1440, screen.width * 0.9), h = min(900, screen.height * 0.9)
+        let rect = NSRect(x: screen.midX - w / 2, y: screen.midY - h / 2, width: w, height: h)
+        window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered,
+                          defer: false)
+        window.title = "MONSTERS"
+        window.collectionBehavior = [.fullScreenPrimary]
+        window.contentMinSize = NSSize(width: 960, height: 640)
+        window.backgroundColor = .black
+        window.delegate = self
+        window.acceptsMouseMovedEvents = true
+
+        view = GameView(frame: NSRect(origin: .zero, size: rect.size), device: device)
+        view.colorPixelFormat = r.outputFormat
+        view.framebufferOnly = true
+        view.preferredFramesPerSecond = 120
+        view.delegate = self
+        view.inputManager = input
+        view.autoresizingMask = [.width, .height]
+        window.contentView = view
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(view)
+
+        scene = GameScene(renderer: r, audio: audio, input: input)
+        scene.host = self
+        audio.start()
+        NSApp.activate(ignoringOtherApps: true)
     }
 
-    guard let playImg = renderer.renderOffscreenImage(engine: playEngine, time: 3.6, pixelSize: size) else {
-        fputs("Failed to render gameplay preview\n", stderr)
-        exit(1)
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        scene?.pauseIfPlaying()
+        input.clearAll()
     }
 
-    do {
-        try savePreviewPNG(titleImg, to: outURL.appendingPathComponent("title.png"))
-        try savePreviewPNG(playImg, to: outURL.appendingPathComponent("gameplay.png"))
-        print("Exported GPU previews to \(outURL.path)")
-    } catch {
-        fputs("Failed saving preview PNGs: \(error)\n", stderr)
-        exit(1)
+    private func buildMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        main.addItem(appItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About Monsters", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Monsters", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Monsters", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+
+        let viewItem = NSMenuItem()
+        main.addItem(viewItem)
+        let viewMenu = NSMenu(title: "View")
+        viewMenu.addItem(withTitle: "Next Display Mode", action: #selector(nextDisplayMode), keyEquivalent: "g")
+        let fs = viewMenu.addItem(withTitle: "Toggle Full Screen", action: #selector(toggleFullScreenMenu), keyEquivalent: "f")
+        fs.keyEquivalentModifierMask = [.command, .control]
+        viewMenu.addItem(withTitle: "Mute Sound", action: #selector(toggleMuteMenu), keyEquivalent: "m")
+        viewItem.submenu = viewMenu
+        NSApp.mainMenu = main
     }
+
+    @objc func nextDisplayMode() { scene?.cycleDisplayMode() }
+    @objc func toggleFullScreenMenu() { toggleFullscreen() }
+    @objc func toggleMuteMenu() { scene?.toggleMute() }
+
+    func toggleFullscreen() { window?.toggleFullScreen(nil) }
+    func quitApp() { NSApp.terminate(nil) }
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
+    func draw(in mtkView: MTKView) {
+        let now = CACurrentMediaTime()
+        let dt = now - lastTime
+        lastTime = now
+        scene.update(dt: dt, viewPoints: mtkView.bounds.size, pixelHeight: mtkView.drawableSize.height)
+        view.hideCursor = scene.engine.phase == .playing && !scene.engine.isPaused
+        scene.buildFrame(frame)
+        guard let drawable = mtkView.currentDrawable, let cb = renderer.queue.makeCommandBuffer() else { return }
+        renderer.render(frame, to: drawable.texture, commandBuffer: cb)
+        cb.present(drawable)
+        cb.commit()
+    }
+}
+
+// MARK: - Entry Point
+
+let args = CommandLine.arguments
+if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
+    IconRenderer.write(to: args[i + 1])
+    exit(0)
+}
+if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
+    Snapshot.run(outputDirectory: args[i + 1])
     exit(0)
 }
 
-MainActor.assumeIsolated {
-    if let idx = CommandLine.arguments.firstIndex(of: "--render-preview"),
-       idx + 1 < CommandLine.arguments.count {
-        runPreviewExport(outputDir: CommandLine.arguments[idx + 1])
-    }
-
-    let app = NSApplication.shared
-    app.setActivationPolicy(.regular)
-    let delegate = AppDelegate()
-    app.delegate = delegate
-    app.run()
-}
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+let delegate = AppDelegate()
+app.delegate = delegate
+app.run()
