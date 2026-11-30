@@ -117,9 +117,9 @@ public enum DisplayMode: Int, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .phosphorHD: return "Phosphor HD"
-        case .arcadeCRT: return "Arcade CRT"
-        case .pureCrisp: return "Pure Crisp"
+        case .phosphorHD: return "Modern HD"
+        case .arcadeCRT: return "Neo-Arcade CRT"
+        case .pureCrisp: return "Ultra Crisp"
         }
     }
 
