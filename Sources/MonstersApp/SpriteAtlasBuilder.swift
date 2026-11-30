@@ -735,7 +735,12 @@ public final class SpriteAtlasBuilder {
     }
 
     private static func drawHelmetPortrait(_ b: BrushCtx) {
-        drawExplorerHelmet(b, center: CGPoint(x: 128, y: 132), radius: 86, facingRight: true, tiltRad: 0)
+        // Reserve-lives HUD portrait: realistic human hero head + collar bust
+        let collar = CGRect(x: 68, y: 184, width: 120, height: 48)
+        b.linearGrad(b.alb, rect: collar, topHex: 0xF23847, bottomHex: 0x8F1120)
+        b.h.setFillColor(b.grayCol(0.75))
+        b.h.fill(collar)
+        drawHumanHead(b, center: CGPoint(x: 128, y: 118), scale: 1.65, tiltRad: 0, lookDown: false)
     }
 
     // MARK: - VFX Sprites
@@ -840,7 +845,7 @@ public final class SpriteAtlasBuilder {
         b.em.fillEllipse(in: CGRect(x: 84, y: 84, width: 88, height: 88))
     }
 
-    // MARK: - Space Explorer Painting
+    // MARK: - Human Hero Miner Painting (Multi-Jointed + Excavation Shovel)
 
     private enum ExplorerPose {
         case idle
@@ -850,276 +855,552 @@ public final class SpriteAtlasBuilder {
         case fill(Int)
     }
 
-    private static func drawCapsuleSegment(
+    /// Draws an anatomically tapered limb bone segment between A and C with contoured shading + height ridge.
+    private static func drawTaperedLimb(
         _ b: BrushCtx,
-        a: CGPoint,
-        c: CGPoint,
-        radius: CGFloat,
-        fillHex: UInt32,
+        from a: CGPoint,
+        to c: CGPoint,
+        startRadius r0: CGFloat,
+        endRadius r1: CGFloat,
+        baseHex: UInt32,
         hiHex: UInt32,
-        heightVal: CGFloat
+        darkHex: UInt32,
+        heightBase: CGFloat,
+        heightPeak: CGFloat
     ) {
-        // Outer shadow rim
+        let dx = c.x - a.x
+        let dy = c.y - a.y
+        let len = max(1.0, hypot(dx, dy))
+        let nx = -dy / len
+        let ny = dx / len
+
+        let p0 = CGPoint(x: a.x + nx * r0, y: a.y + ny * r0)
+        let p1 = CGPoint(x: c.x + nx * r1, y: c.y + ny * r1)
+        let p3 = CGPoint(x: a.x - nx * r0, y: a.y - ny * r0)
+
+        let path = CGMutablePath()
+        path.move(to: p0)
+        path.addLine(to: p1)
+        path.addArc(center: c, radius: r1, startAngle: atan2(ny, nx), endAngle: atan2(-ny, -nx), clockwise: true)
+        path.addLine(to: p3)
+        path.addArc(center: a, radius: r0, startAngle: atan2(-ny, -nx), endAngle: atan2(ny, nx), clockwise: true)
+        path.closeSubpath()
+
+        b.alb.saveGState()
+        b.alb.addPath(path)
+        b.alb.clip()
+        let cols = [b.rgba(hiHex), b.rgba(baseHex), b.rgba(darkHex)] as CFArray
+        if let g = CGGradient(colorsSpace: b.rgb, colors: cols, locations: [0.0, 0.52, 1.0]) {
+            b.alb.drawLinearGradient(
+                g,
+                start: CGPoint(x: a.x - nx * r0, y: a.y - ny * r0),
+                end: CGPoint(x: a.x + nx * r0, y: a.y + ny * r0),
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            )
+        }
+        b.alb.restoreGState()
+
+        // Crisp dark garment outline
+        b.alb.addPath(path)
+        b.alb.setStrokeColor(b.rgba(0x141822, 0.85))
+        b.alb.setLineWidth(2.6)
+        b.alb.strokePath()
+
+        // Contoured 3D cylinder height in height map
+        b.h.saveGState()
+        b.h.addPath(path)
+        b.h.clip()
+        let hCols = [b.grayCol(heightBase), b.grayCol(heightPeak), b.grayCol(heightBase * 0.85)] as CFArray
+        if let hg = CGGradient(colorsSpace: b.gray, colors: hCols, locations: [0.0, 0.45, 1.0]) {
+            b.h.drawLinearGradient(
+                hg,
+                start: CGPoint(x: a.x - nx * r0, y: a.y - ny * r0),
+                end: CGPoint(x: a.x + nx * r0, y: a.y + ny * r0),
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            )
+        }
+        b.h.restoreGState()
+    }
+
+    private static func drawJointedLeg(
+        _ b: BrushCtx,
+        hip: CGPoint,
+        knee: CGPoint,
+        ankle: CGPoint,
+        toeDir: CGFloat,
+        isBack: Bool
+    ) {
+        let thighHi: UInt32   = isBack ? 0x2692BF : 0x5EE4FF
+        let thighMid: UInt32  = isBack ? 0x13638A : 0x26B5E8
+        let thighDark: UInt32 = isBack ? 0x09334B : 0x0E5C85
+        let hPeak: CGFloat    = isBack ? 0.66 : 0.84
+
+        // Upper leg (thigh) + Lower leg (calf)
+        drawTaperedLimb(b, from: hip, to: knee, startRadius: 11.5, endRadius: 9.0, baseHex: thighMid, hiHex: thighHi, darkHex: thighDark, heightBase: 0.35, heightPeak: hPeak)
+        drawTaperedLimb(b, from: knee, to: ankle, startRadius: 8.8, endRadius: 6.8, baseHex: thighMid, hiHex: thighHi, darkHex: thighDark, heightBase: 0.32, heightPeak: hPeak)
+
+        // Articulated dark tactical knee guard
+        let kpRect = CGRect(x: knee.x - 8, y: knee.y - 7, width: 16, height: 14)
+        b.radialSphere(b.alb, rect: kpRect, hi: b.rgba(0x4E5C73), mid: b.rgba(0x283245), dark: b.rgba(0x141824))
+        b.heightDome(kpRect, peak: hPeak + 0.08, base: 0.40)
+
+        // Multi-part heavy treaded work boot (shaft, vamp, thick tread sole)
+        let dir = toeDir >= 0 ? 1.0 : -1.0
+        let bootPath = CGMutablePath()
+        let ax = ankle.x
+        let ay = ankle.y - 4
+        bootPath.move(to: CGPoint(x: ax - 8 * dir, y: ay))
+        bootPath.addLine(to: CGPoint(x: ax + 9 * dir, y: ay))
+        bootPath.addQuadCurve(to: CGPoint(x: ax + 24 * dir, y: ay + 13), control: CGPoint(x: ax + 18 * dir, y: ay + 4))
+        bootPath.addLine(to: CGPoint(x: ax + 24 * dir, y: ay + 19))
+        bootPath.addLine(to: CGPoint(x: ax - 10 * dir, y: ay + 19))
+        bootPath.closeSubpath()
+
+        b.alb.saveGState()
+        b.alb.addPath(bootPath)
+        b.alb.clip()
+        b.linearGrad(
+            b.alb,
+            rect: CGRect(x: min(ax - 12, ax + 26 * dir), y: ay, width: 38, height: 22),
+            topHex: isBack ? 0x4A3A30 : 0x6E5240,
+            bottomHex: isBack ? 0x1D1612 : 0x2B1E17
+        )
+        // Dark rugged boot sole
+        b.alb.setFillColor(b.rgba(0x161922))
+        b.alb.fill(CGRect(x: ax - 28, y: ay + 14, width: 58, height: 6))
+        b.alb.restoreGState()
+        b.alb.addPath(bootPath)
+        b.alb.setStrokeColor(b.rgba(0x101218, 0.9))
+        b.alb.setLineWidth(2.4)
+        b.alb.strokePath()
+
+        b.h.saveGState()
+        b.h.addPath(bootPath)
+        b.h.setFillColor(b.grayCol(hPeak))
+        b.h.fillPath()
+        b.h.restoreGState()
+    }
+
+    private static func drawJointedArm(
+        _ b: BrushCtx,
+        shoulder: CGPoint,
+        elbow: CGPoint,
+        hand: CGPoint,
+        isBack: Bool
+    ) {
+        let sleeveHi: UInt32   = isBack ? 0xD92B3A : 0xFF6B78
+        let sleeveMid: UInt32  = isBack ? 0xA81624 : 0xE62238
+        let sleeveDark: UInt32 = isBack ? 0x5C0811 : 0x820D1B
+        let skinHi: UInt32     = isBack ? 0xDEA782 : 0xFFE3C8
+        let skinMid: UInt32    = isBack ? 0xB87E5B : 0xE2A67E
+        let skinDark: UInt32   = isBack ? 0x7A4E34 : 0x996242
+        let hPeak: CGFloat     = isBack ? 0.64 : 0.88
+
+        // Upper arm (rolled red jacket sleeve)
+        drawTaperedLimb(b, from: shoulder, to: elbow, startRadius: 8.6, endRadius: 7.2, baseHex: sleeveMid, hiHex: sleeveHi, darkHex: sleeveDark, heightBase: 0.35, heightPeak: hPeak)
+        // Forearm (natural skin)
+        drawTaperedLimb(b, from: elbow, to: hand, startRadius: 6.4, endRadius: 5.2, baseHex: skinMid, hiHex: skinHi, darkHex: skinDark, heightBase: 0.34, heightPeak: hPeak)
+
+        // Work glove gripping handle/shaft
+        let gloveRect = CGRect(x: hand.x - 6.5, y: hand.y - 6.5, width: 13, height: 13)
+        b.radialSphere(b.alb, rect: gloveRect, hi: b.rgba(0x5B6A82), mid: b.rgba(0x2F394A), dark: b.rgba(0x161B24))
+        b.heightDome(gloveRect, peak: hPeak + 0.05, base: 0.45)
+    }
+
+    private static func drawShovel(
+        _ b: BrushCtx,
+        gripStart: CGPoint,
+        bladeTip: CGPoint,
+        emissiveBladeHex: UInt32?
+    ) {
+        let dx = bladeTip.x - gripStart.x
+        let dy = bladeTip.y - gripStart.y
+        let len = max(1.0, hypot(dx, dy))
+        let ux = dx / len
+        let uy = dy / len
+        let nx = -uy
+        let ny = ux
+
+        let collarPos = CGPoint(x: bladeTip.x - ux * 36.0, y: bladeTip.y - uy * 36.0)
+
+        // Shaft shadow + composite dark-steel rod + metallic highlight
         b.alb.setLineCap(.round)
-        b.alb.setLineWidth(radius * 2 + 4)
-        b.alb.setStrokeColor(b.rgba(0x141B29, 0.85))
-        b.alb.move(to: a)
-        b.alb.addLine(to: c)
+        b.alb.setLineWidth(10)
+        b.alb.setStrokeColor(b.rgba(0x161D29))
+        b.alb.move(to: gripStart)
+        b.alb.addLine(to: collarPos)
         b.alb.strokePath()
-
-        // Main suit tone
-        b.alb.setLineWidth(radius * 2)
-        b.alb.setStrokeColor(b.rgba(fillHex, 1.0))
-        b.alb.move(to: a)
-        b.alb.addLine(to: c)
-        b.alb.strokePath()
-
-        // Specular ridge
-        b.alb.setLineWidth(radius * 0.85)
-        b.alb.setStrokeColor(b.rgba(hiHex, 0.85))
-        b.alb.move(to: CGPoint(x: a.x, y: a.y - radius * 0.25))
-        b.alb.addLine(to: CGPoint(x: c.x, y: c.y - radius * 0.25))
+        b.alb.setLineWidth(5)
+        b.alb.setStrokeColor(b.rgba(0xA4B8D4, 0.85))
+        b.alb.move(to: CGPoint(x: gripStart.x + nx * 1.5, y: gripStart.y + ny * 1.5))
+        b.alb.addLine(to: CGPoint(x: collarPos.x + nx * 1.5, y: collarPos.y + ny * 1.5))
         b.alb.strokePath()
 
         b.h.setLineCap(.round)
-        b.h.setLineWidth(radius * 2)
-        b.h.setStrokeColor(b.grayCol(heightVal))
-        b.h.move(to: a)
-        b.h.addLine(to: c)
+        b.h.setLineWidth(9)
+        b.h.setStrokeColor(b.grayCol(0.86))
+        b.h.move(to: gripStart)
+        b.h.addLine(to: collarPos)
         b.h.strokePath()
-    }
 
-    private static func drawExplorerHelmet(
-        _ b: BrushCtx,
-        center: CGPoint,
-        radius r: CGFloat,
-        facingRight: Bool,
-        tiltRad: CGFloat
-    ) {
-        let dir: CGFloat = facingRight ? 1.0 : -1.0
-        let hRect = CGRect(x: center.x - r, y: center.y - r * 0.94, width: r * 2, height: r * 1.88)
-
-        // Outer helmet shell (titanium white -> cool slate)
-        b.radialSphere(
-            b.alb,
-            rect: hRect,
-            hi: b.rgba(0xFFFFFF),
-            mid: b.rgba(0xD8E3F2),
-            dark: b.rgba(0x495875)
-        )
-        b.heightDome(hRect, peak: 0.98, base: 0.34)
-
-        // Dark collar ring
-        let collar = CGRect(x: center.x - r * 0.72, y: hRect.maxY - r * 0.28, width: r * 1.44, height: r * 0.34)
-        b.linearGrad(b.alb, rect: collar, topHex: 0x3D4963, bottomHex: 0x1D2536)
-        b.h.setFillColor(b.grayCol(0.75))
-        b.h.fill(collar)
-
-        // Curved Glass Visor
-        b.alb.saveGState()
-        b.alb.translateBy(x: center.x, y: center.y)
-        b.alb.rotate(by: tiltRad)
-        let visorW = r * 1.18
-        let visorH = r * 0.86
-        let visorRect = CGRect(x: dir * r * 0.14 - visorW * 0.42, y: -visorH * 0.48, width: visorW, height: visorH)
-        let visorPath = CGPath(roundedRect: visorRect, cornerWidth: visorH * 0.45, cornerHeight: visorH * 0.45, transform: nil)
-
-        // Visor bezel
-        b.alb.addPath(visorPath)
-        b.alb.setLineWidth(5)
-        b.alb.setStrokeColor(b.rgba(0x28354D))
+        // Top T/D-grip handle
+        b.alb.setLineWidth(7)
+        b.alb.setStrokeColor(b.rgba(0xFFE04B))
+        b.alb.move(to: CGPoint(x: gripStart.x - nx * 9, y: gripStart.y - ny * 9))
+        b.alb.addLine(to: CGPoint(x: gripStart.x + nx * 9, y: gripStart.y + ny * 9))
         b.alb.strokePath()
 
-        // Deep glowing sapphire glass gradient
+        // Broad Beveled Cyan-Steel Shovel Blade (pointed spade profile)
+        let shoulderL = CGPoint(x: collarPos.x + nx * 15, y: collarPos.y + ny * 15)
+        let shoulderR = CGPoint(x: collarPos.x - nx * 15, y: collarPos.y - ny * 15)
+        let midL = CGPoint(x: collarPos.x + ux * 18 + nx * 13, y: collarPos.y + uy * 18 + ny * 13)
+        let midR = CGPoint(x: collarPos.x + ux * 18 - nx * 13, y: collarPos.y + uy * 18 - ny * 13)
+
+        let bladePath = CGMutablePath()
+        bladePath.move(to: collarPos)
+        bladePath.addLine(to: shoulderL)
+        bladePath.addLine(to: midL)
+        bladePath.addQuadCurve(to: bladeTip, control: CGPoint(x: bladeTip.x - ux * 5 + nx * 6, y: bladeTip.y - uy * 5 + ny * 6))
+        bladePath.addQuadCurve(to: midR, control: CGPoint(x: bladeTip.x - ux * 5 - nx * 6, y: bladeTip.y - uy * 5 - ny * 6))
+        bladePath.addLine(to: shoulderR)
+        bladePath.closeSubpath()
+
         b.alb.saveGState()
-        b.alb.addPath(visorPath)
+        b.alb.addPath(bladePath)
         b.alb.clip()
-        let vCols = [b.rgba(0x66FFFF), b.rgba(0x0B7FD4), b.rgba(0x041B3E)] as CFArray
-        if let g = CGGradient(colorsSpace: b.rgb, colors: vCols, locations: [0.0, 0.45, 1.0]) {
-            b.alb.drawRadialGradient(
-                g,
-                startCenter: CGPoint(x: visorRect.minX + visorW * 0.30, y: visorRect.minY + visorH * 0.25),
-                startRadius: 2,
-                endCenter: CGPoint(x: visorRect.midX, y: visorRect.midY),
-                endRadius: visorW * 0.82,
-                options: [.drawsAfterEndLocation]
-            )
+        let bCols = [b.rgba(0xE8FCFF), b.rgba(0x45D6FF), b.rgba(0x0E5280)] as CFArray
+        if let g = CGGradient(colorsSpace: b.rgb, colors: bCols, locations: [0.0, 0.45, 1.0]) {
+            b.alb.drawLinearGradient(g, start: shoulderL, end: shoulderR, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
-        // Crisp curved specular sky reflection on visor
-        b.alb.setFillColor(b.rgba(0xFFFFFF, 0.88))
-        b.alb.fillEllipse(in: CGRect(x: visorRect.minX + visorW * 0.12, y: visorRect.minY + visorH * 0.10, width: visorW * 0.48, height: visorH * 0.22))
-        b.alb.restoreGState()
+        // Center bevel ridge
+        b.alb.setLineWidth(3)
+        b.alb.setStrokeColor(b.rgba(0xFFFFFF, 0.78))
+        b.alb.move(to: collarPos)
+        b.alb.addLine(to: bladeTip)
+        b.alb.strokePath()
         b.alb.restoreGState()
 
-        // Visor emissive glow & high glossiness (subtle glass luminescence + sharp HUD stripe)
+        b.alb.addPath(bladePath)
+        b.alb.setStrokeColor(b.rgba(0x132638))
+        b.alb.setLineWidth(2.6)
+        b.alb.strokePath()
+
+        b.h.saveGState()
+        b.h.addPath(bladePath)
+        b.h.setFillColor(b.grayCol(0.94))
+        b.h.fillPath()
+        b.h.restoreGState()
+
+        // High metallic shininess on spade blade + optional plasma-cut glow edge during active dig/fill
         b.em.saveGState()
-        b.em.translateBy(x: center.x, y: center.y)
-        b.em.rotate(by: tiltRad)
-        b.em.addPath(visorPath)
-        b.setEmissive(0x16B8D4, intensity: 0.28, shininess: 0.98)
-        b.em.fillPath()
-        b.setEmissive(0x70FFFF, intensity: 0.88, shininess: 0.98)
-        b.em.fillEllipse(in: CGRect(x: visorRect.minX + visorW * 0.14, y: visorRect.minY + visorH * 0.12, width: visorW * 0.42, height: visorH * 0.18))
+        b.em.addPath(bladePath)
+        if let glowHex = emissiveBladeHex {
+            b.setEmissive(glowHex, intensity: 0.92, shininess: 0.98)
+            b.em.fillPath()
+        } else {
+            b.setEmissive(0x6BEFFF, intensity: 0.14, shininess: 0.96)
+            b.em.fillPath()
+        }
         b.em.restoreGState()
     }
 
+    private static func drawHumanHead(
+        _ b: BrushCtx,
+        center: CGPoint,
+        scale s: CGFloat,
+        tiltRad: CGFloat,
+        lookDown: Bool
+    ) {
+        b.alb.saveGState()
+        b.h.saveGState()
+        b.alb.translateBy(x: center.x, y: center.y)
+        b.alb.rotate(by: tiltRad)
+        b.h.translateBy(x: center.x, y: center.y)
+        b.h.rotate(by: tiltRad)
+
+        // Neck
+        let neckRect = CGRect(x: -7 * s, y: 14 * s, width: 14 * s, height: 14 * s)
+        b.linearGrad(b.alb, rect: neckRect, topHex: 0xC4845E, bottomHex: 0xE2A67E)
+
+        // Sculpted Human Head / Jawline Silhouette (facing right)
+        let headRect = CGRect(x: -17 * s, y: -18 * s, width: 34 * s, height: 38 * s)
+        let jawPath = CGMutablePath()
+        jawPath.move(to: CGPoint(x: -14 * s, y: -12 * s))
+        jawPath.addQuadCurve(to: CGPoint(x: 15 * s, y: -12 * s), control: CGPoint(x: 0, y: -22 * s))
+        jawPath.addLine(to: CGPoint(x: 17 * s, y: -2 * s))
+        jawPath.addLine(to: CGPoint(x: 20 * s, y: 3 * s))   // Nose bridge & tip
+        jawPath.addLine(to: CGPoint(x: 16 * s, y: 6 * s))
+        jawPath.addQuadCurve(to: CGPoint(x: 12 * s, y: 17 * s), control: CGPoint(x: 17 * s, y: 14 * s)) // Chin
+        jawPath.addQuadCurve(to: CGPoint(x: -12 * s, y: 12 * s), control: CGPoint(x: -2 * s, y: 18 * s))
+        jawPath.closeSubpath()
+
+        b.alb.saveGState()
+        b.alb.addPath(jawPath)
+        b.alb.clip()
+        let skinCols = [b.rgba(0xFFE3CB), b.rgba(0xE0A27A), b.rgba(0x965B3B)] as CFArray
+        if let g = CGGradient(colorsSpace: b.rgb, colors: skinCols, locations: [0.0, 0.52, 1.0]) {
+            b.alb.drawRadialGradient(
+                g,
+                startCenter: CGPoint(x: 6 * s, y: -5 * s),
+                startRadius: 2 * s,
+                endCenter: CGPoint(x: 0, y: 0),
+                endRadius: 26 * s,
+                options: [.drawsAfterEndLocation]
+            )
+        }
+        b.alb.restoreGState()
+        b.alb.addPath(jawPath)
+        b.alb.setStrokeColor(b.rgba(0x3B2316, 0.72))
+        b.alb.setLineWidth(1.8 * s)
+        b.alb.strokePath()
+
+        b.heightDome(headRect, peak: 0.90, base: 0.42)
+
+        // Ear & Sideburn detail
+        let earRect = CGRect(x: -10 * s, y: -2 * s, width: 7 * s, height: 10 * s)
+        b.radialSphere(b.alb, rect: earRect, hi: b.rgba(0xF5C29B), mid: b.rgba(0xC98862), dark: b.rgba(0x7D4A2E))
+
+        // Crisp expressive eye + eyebrow
+        let eyeY: CGFloat = lookDown ? -1.5 * s : -4.0 * s
+        b.alb.setFillColor(b.rgba(0xFFFFFF))
+        b.alb.fillEllipse(in: CGRect(x: 6 * s, y: eyeY, width: 7.5 * s, height: 5.5 * s))
+        b.alb.setFillColor(b.rgba(0x162438))
+        b.alb.fillEllipse(in: CGRect(x: 9.2 * s, y: eyeY + 0.8 * s, width: 3.6 * s, height: 4.0 * s))
+        b.alb.setStrokeColor(b.rgba(0x2B1D1B))
+        b.alb.setLineWidth(2.2 * s)
+        b.alb.move(to: CGPoint(x: 5 * s, y: eyeY - 2.5 * s))
+        b.alb.addLine(to: CGPoint(x: 14 * s, y: eyeY - 2.0 * s))
+        b.alb.strokePath()
+
+        // Mouth / Jaw determination line
+        b.alb.setStrokeColor(b.rgba(0x7A402A, 0.85))
+        b.alb.setLineWidth(1.6 * s)
+        b.alb.move(to: CGPoint(x: 9 * s, y: 11 * s))
+        b.alb.addLine(to: CGPoint(x: 15 * s, y: 11 * s))
+        b.alb.strokePath()
+
+        // Layered Swept Dark Hair (classic dark cropped coiffure with clean highlights)
+        let hairPath = CGMutablePath()
+        hairPath.move(to: CGPoint(x: -18 * s, y: 6 * s))
+        hairPath.addQuadCurve(to: CGPoint(x: -17 * s, y: -15 * s), control: CGPoint(x: -22 * s, y: -6 * s))
+        hairPath.addQuadCurve(to: CGPoint(x: 4 * s, y: -23 * s), control: CGPoint(x: -8 * s, y: -24 * s))
+        hairPath.addQuadCurve(to: CGPoint(x: 18 * s, y: -14 * s), control: CGPoint(x: 15 * s, y: -22 * s))
+        hairPath.addQuadCurve(to: CGPoint(x: 4 * s, y: -10 * s), control: CGPoint(x: 11 * s, y: -11 * s))
+        hairPath.addQuadCurve(to: CGPoint(x: -9 * s, y: -1 * s), control: CGPoint(x: -3 * s, y: -8 * s))
+        hairPath.addLine(to: CGPoint(x: -12 * s, y: 8 * s))
+        hairPath.closeSubpath()
+
+        b.alb.saveGState()
+        b.alb.addPath(hairPath)
+        b.alb.clip()
+        b.linearGrad(b.alb, rect: CGRect(x: -22 * s, y: -24 * s, width: 42 * s, height: 34 * s), topHex: 0x4A3A40, bottomHex: 0x161114)
+        b.alb.setStrokeColor(b.rgba(0x75646B, 0.65))
+        b.alb.setLineWidth(2.4 * s)
+        b.alb.move(to: CGPoint(x: -10 * s, y: -17 * s))
+        b.alb.addQuadCurve(to: CGPoint(x: 11 * s, y: -16 * s), control: CGPoint(x: 0, y: -21 * s))
+        b.alb.strokePath()
+        b.alb.restoreGState()
+
+        b.h.saveGState()
+        b.h.addPath(hairPath)
+        b.h.setFillColor(b.grayCol(0.92))
+        b.h.fillPath()
+        b.h.restoreGState()
+
+        b.h.restoreGState()
+        b.alb.restoreGState()
+    }
+
     private static func drawExplorer(_ b: BrushCtx, pose: ExplorerPose) {
-        // Feet align around y = 236 inside 256x256 cell, centered at x = 128
-        let torsoX: CGFloat
-        let torsoY: CGFloat
-        let tilt: CGFloat
-        let lLeg: (CGPoint, CGPoint)
-        let rLeg: (CGPoint, CGPoint)
-        let fArm: CGPoint
-        let spadeEnd: CGPoint?
+        // Proportioned across y = 14 (top of hair) .. y = 246 (boot soles), centered x = 124
+        var torsoCenter = CGPoint(x: 120, y: 118)
+        var torsoTilt: CGFloat = 0.04
+        var headCenter = CGPoint(x: 126, y: 50)
+        var lookDown = false
         var isClimb = false
-        var flameMode = 0 // 0 none, 1 dig cutter, 2 fill weld
+
+        var bHip = CGPoint(x: 112, y: 152)
+        var bKnee = CGPoint(x: 102, y: 192)
+        var bAnkle = CGPoint(x: 96, y: 226)
+        var fHip = CGPoint(x: 128, y: 152)
+        var fKnee = CGPoint(x: 138, y: 192)
+        var fAnkle = CGPoint(x: 138, y: 226)
+
+        var bShoulder = CGPoint(x: 112, y: 94)
+        var bElbow = CGPoint(x: 126, y: 122)
+        var bHand = CGPoint(x: 152, y: 112)
+        var fShoulder = CGPoint(x: 128, y: 94)
+        var fElbow = CGPoint(x: 136, y: 128)
+        var fHand = CGPoint(x: 158, y: 130)
+
+        var shovelGrip = CGPoint(x: 154, y: 84)
+        var shovelTip = CGPoint(x: 162, y: 184)
+        var glowHex: UInt32? = nil
 
         switch pose {
         case .idle:
-            torsoX = 128; torsoY = 132; tilt = 0
-            lLeg = (CGPoint(x: 116, y: 170), CGPoint(x: 112, y: 234))
-            rLeg = (CGPoint(x: 140, y: 170), CGPoint(x: 144, y: 234))
-            fArm = CGPoint(x: 162, y: 158)
-            spadeEnd = nil
+            // Classic Space Panic alert stance holding upright cyan-steel shovel ready at his side
+            shovelGrip = CGPoint(x: 158, y: 54)
+            shovelTip = CGPoint(x: 158, y: 170)
+            bHand = CGPoint(x: 158, y: 74)
+            fHand = CGPoint(x: 158, y: 118)
+
         case let .run(frame):
-            torsoX = 131; torsoY = 134; tilt = 0.09
-            let stride: [(CGPoint, CGPoint)] = [
-                (CGPoint(x: 92, y: 230), CGPoint(x: 162, y: 222)),
-                (CGPoint(x: 114, y: 234), CGPoint(x: 142, y: 214)),
-                (CGPoint(x: 162, y: 230), CGPoint(x: 94, y: 224)),
-                (CGPoint(x: 140, y: 234), CGPoint(x: 116, y: 214))
-            ]
-            let s = stride[frame % 4]
-            lLeg = (CGPoint(x: 118, y: 170), s.0)
-            rLeg = (CGPoint(x: 138, y: 170), s.1)
-            fArm = frame % 2 == 0 ? CGPoint(x: 166, y: 148) : CGPoint(x: 154, y: 166)
-            spadeEnd = nil
+            torsoTilt = 0.14
+            torsoCenter = CGPoint(x: 122, y: 120)
+            headCenter = CGPoint(x: 131, y: 52)
+            // True 4-phase running cycle with bent knees & ankle extension
+            switch frame % 4 {
+            case 0:
+                bHip = CGPoint(x: 112, y: 152); bKnee = CGPoint(x: 92, y: 190);  bAnkle = CGPoint(x: 68, y: 224)
+                fHip = CGPoint(x: 128, y: 152); fKnee = CGPoint(x: 156, y: 184); fAnkle = CGPoint(x: 174, y: 220)
+                shovelGrip = CGPoint(x: 164, y: 52); shovelTip = CGPoint(x: 170, y: 166)
+                bHand = CGPoint(x: 164, y: 72); fHand = CGPoint(x: 168, y: 118)
+            case 1:
+                bHip = CGPoint(x: 114, y: 152); bKnee = CGPoint(x: 108, y: 192); bAnkle = CGPoint(x: 96, y: 226)
+                fHip = CGPoint(x: 128, y: 152); fKnee = CGPoint(x: 146, y: 184); fAnkle = CGPoint(x: 134, y: 214)
+                shovelGrip = CGPoint(x: 160, y: 56); shovelTip = CGPoint(x: 164, y: 170)
+                bHand = CGPoint(x: 160, y: 76); fHand = CGPoint(x: 162, y: 122)
+            case 2:
+                bHip = CGPoint(x: 114, y: 152); bKnee = CGPoint(x: 154, y: 184); bAnkle = CGPoint(x: 172, y: 222)
+                fHip = CGPoint(x: 126, y: 152); fKnee = CGPoint(x: 94, y: 190);  fAnkle = CGPoint(x: 70, y: 224)
+                shovelGrip = CGPoint(x: 156, y: 52); shovelTip = CGPoint(x: 162, y: 166)
+                bHand = CGPoint(x: 156, y: 72); fHand = CGPoint(x: 160, y: 118)
+            default:
+                bHip = CGPoint(x: 114, y: 152); bKnee = CGPoint(x: 144, y: 184); bAnkle = CGPoint(x: 134, y: 214)
+                fHip = CGPoint(x: 126, y: 152); fKnee = CGPoint(x: 108, y: 192); fAnkle = CGPoint(x: 98, y: 226)
+                shovelGrip = CGPoint(x: 160, y: 56); shovelTip = CGPoint(x: 164, y: 170)
+                bHand = CGPoint(x: 160, y: 76); fHand = CGPoint(x: 162, y: 122)
+            }
+            bElbow = CGPoint(x: (bShoulder.x + bHand.x) * 0.5 - 6, y: (bShoulder.y + bHand.y) * 0.5 + 10)
+            fElbow = CGPoint(x: (fShoulder.x + fHand.x) * 0.5 - 8, y: (fShoulder.y + fHand.y) * 0.5 + 12)
+
         case let .climb(frame):
             isClimb = true
-            torsoX = 128; torsoY = 132; tilt = 0
             let alt = frame == 0
-            lLeg = (CGPoint(x: 112, y: 170), CGPoint(x: 108, y: alt ? 208 : 236))
-            rLeg = (CGPoint(x: 144, y: 170), CGPoint(x: 148, y: alt ? 236 : 208))
-            fArm = CGPoint(x: alt ? 168 : 92, y: 92)
-            spadeEnd = nil
+            torsoCenter = CGPoint(x: 128, y: 118)
+            torsoTilt = 0.0
+            bHip = CGPoint(x: 110, y: 152); fHip = CGPoint(x: 146, y: 152)
+            bKnee = CGPoint(x: 96, y: alt ? 174 : 194); bAnkle = CGPoint(x: 102, y: alt ? 204 : 228)
+            fKnee = CGPoint(x: 160, y: alt ? 194 : 174); fAnkle = CGPoint(x: 154, y: alt ? 228 : 204)
+            bShoulder = CGPoint(x: 102, y: 90); fShoulder = CGPoint(x: 154, y: 90)
+            bElbow = CGPoint(x: 78, y: alt ? 68 : 94); bHand = CGPoint(x: 84, y: alt ? 44 : 84)
+            fElbow = CGPoint(x: 178, y: alt ? 94 : 68); fHand = CGPoint(x: 172, y: alt ? 84 : 44)
+            shovelGrip = CGPoint(x: 90, y: 52); shovelTip = CGPoint(x: 166, y: 172)
+
         case let .dig(frame):
-            flameMode = 1
-            torsoX = frame == 0 ? 124 : 132
-            torsoY = frame == 0 ? 132 : 140
-            tilt = frame == 0 ? 0.10 : 0.22
-            lLeg = (CGPoint(x: 110, y: 172), CGPoint(x: 98, y: 234))
-            rLeg = (CGPoint(x: 138, y: 172), CGPoint(x: 150, y: 234))
-            fArm = frame == 0 ? CGPoint(x: 168, y: 150) : CGPoint(x: 174, y: 168)
-            spadeEnd = frame == 0 ? CGPoint(x: 210, y: 214) : CGPoint(x: 218, y: 234)
-        case let .fill(frame):
-            flameMode = 2
-            torsoX = 124
-            torsoY = frame == 0 ? 130 : 136
-            tilt = frame == 0 ? 0.08 : 0.18
-            lLeg = (CGPoint(x: 110, y: 172), CGPoint(x: 100, y: 234))
-            rLeg = (CGPoint(x: 138, y: 172), CGPoint(x: 150, y: 234))
-            fArm = frame == 0 ? CGPoint(x: 170, y: 148) : CGPoint(x: 176, y: 160)
-            spadeEnd = CGPoint(x: 218, y: frame == 0 ? 206 : 224)
-        }
-
-        // Twin Oxygen Backpack
-        let packX = isClimb ? (torsoX - 24) : (torsoX - 42)
-        let packW: CGFloat = isClimb ? 48 : 24
-        let packRect = CGRect(x: packX, y: torsoY - 20, width: packW, height: 52)
-        b.linearGrad(b.alb, rect: packRect, topHex: 0xFF4C5E, bottomHex: 0x8F1124)
-        b.h.setFillColor(b.grayCol(0.70))
-        b.h.fill(packRect)
-        b.setEmissive(0x38F6FF, intensity: 0.70, shininess: 0.85)
-        b.em.fill(CGRect(x: packRect.minX + 6, y: packRect.minY + 10, width: packW - 12, height: 8))
-
-        // Back leg + boot
-        drawCapsuleSegment(b, a: lLeg.0, c: lLeg.1, radius: 11, fillHex: 0x9AA9C2, hiHex: 0xDDE7F7, heightVal: 0.60)
-        let lBoot = CGRect(x: lLeg.1.x - 14, y: lLeg.1.y - 8, width: 32, height: 18)
-        b.linearGrad(b.alb, rect: lBoot, topHex: 0x52617A, bottomHex: 0x1E2638)
-
-        // Front leg + boot
-        drawCapsuleSegment(b, a: rLeg.0, c: rLeg.1, radius: 12, fillHex: 0xD2DDF0, hiHex: 0xFFFFFF, heightVal: 0.72)
-        let rBoot = CGRect(x: rLeg.1.x - 14, y: rLeg.1.y - 8, width: 34, height: 18)
-        b.linearGrad(b.alb, rect: rBoot, topHex: 0x627391, bottomHex: 0x242D40)
-
-        // Armored Torso Chestplate with charcoal mechanical joints & rim definition
-        let torsoRect = CGRect(x: torsoX - 26, y: torsoY - 26, width: 52, height: 66)
-        let torsoPath = CGPath(roundedRect: torsoRect, cornerWidth: 16, cornerHeight: 16, transform: nil)
-        b.alb.saveGState()
-        b.alb.addPath(torsoPath)
-        b.alb.clip()
-        b.linearGrad(b.alb, rect: torsoRect, topHex: 0xEEF4FF, bottomHex: 0x677996)
-        // Dark armor seam lines
-        b.alb.setStrokeColor(b.rgba(0x263348, 0.85))
-        b.alb.setLineWidth(3.5)
-        b.alb.stroke(CGRect(x: torsoX - 20, y: torsoY - 20, width: 40, height: 34))
-        b.alb.restoreGState()
-        b.alb.addPath(torsoPath)
-        b.alb.setStrokeColor(b.rgba(0x182130, 0.85))
-        b.alb.setLineWidth(3)
-        b.alb.strokePath()
-        b.h.setFillColor(b.grayCol(0.84))
-        b.h.fill(torsoRect)
-
-        // Shoulder Pauldron Accent
-        let pauldron = CGRect(x: torsoX - 28, y: torsoY - 24, width: 56, height: 15)
-        b.linearGrad(b.alb, rect: pauldron, topHex: 0x566887, bottomHex: 0x253045)
-        b.h.setFillColor(b.grayCol(0.92))
-        b.h.fill(pauldron)
-
-        // Utility Belt
-        let belt = CGRect(x: torsoX - 27, y: torsoY + 24, width: 54, height: 13)
-        b.linearGrad(b.alb, rect: belt, topHex: 0x4E5C75, bottomHex: 0x222A3A)
-        b.alb.setFillColor(b.rgba(0xFFE04B))
-        b.alb.fill(CGRect(x: torsoX - 7, y: belt.minY + 2, width: 14, height: 9))
-
-        // Glowing Chest Life-Support Telemetry Core
-        if !isClimb {
-            let core = CGRect(x: torsoX + 2, y: torsoY - 10, width: 18, height: 14)
-            b.alb.setFillColor(b.rgba(0x28354D))
-            b.alb.fill(core.insetBy(dx: -3, dy: -3))
-            b.alb.setFillColor(b.rgba(0x4CF8FF))
-            b.alb.fill(core)
-            b.setEmissive(0x3DF4FF, intensity: 0.95, shininess: 0.95)
-            b.em.fill(core)
-        }
-
-        // Front Arm (and climbing second arm)
-        if isClimb {
-            let lArmHand = fArm.x > 128 ? CGPoint(x: 92, y: 122) : CGPoint(x: 168, y: 122)
-            drawCapsuleSegment(b, a: CGPoint(x: torsoX - 20, y: torsoY - 12), c: lArmHand, radius: 9.5, fillHex: 0xD2DDF0, hiHex: 0xFFFFFF, heightVal: 0.72)
-            drawCapsuleSegment(b, a: CGPoint(x: torsoX + 20, y: torsoY - 12), c: fArm, radius: 9.5, fillHex: 0xFFFFFF, hiHex: 0xFFFFFF, heightVal: 0.76)
-        } else {
-            drawCapsuleSegment(b, a: CGPoint(x: torsoX + 12, y: torsoY - 10), c: fArm, radius: 10, fillHex: 0xE6EEF9, hiHex: 0xFFFFFF, heightVal: 0.80)
-        }
-
-        // Plasma Excavation Cutter / Weld Beam
-        if let tip = spadeEnd {
-            let shaftStart = CGPoint(x: fArm.x - 10, y: fArm.y - 8)
-            drawCapsuleSegment(b, a: shaftStart, c: tip, radius: 5.5, fillHex: 0xD9E6FA, hiHex: 0xFFFFFF, heightVal: 0.82)
-
-            let bladeCenter = tip
-            let bladeHex: UInt32 = (flameMode == 1) ? 0x38F6FF : 0xFFE64A
-            let coreHex: UInt32 = 0xFFFFFF
-            let bladeRect = CGRect(x: bladeCenter.x - 20, y: bladeCenter.y - 16, width: 40, height: 32)
-            b.alb.saveGState()
-            let gCols = [b.rgba(coreHex, 1.0), b.rgba(bladeHex, 0.95), b.rgba(bladeHex, 0.0)] as CFArray
-            if let g = CGGradient(colorsSpace: b.rgb, colors: gCols, locations: [0, 0.45, 1]) {
-                b.alb.drawRadialGradient(g, startCenter: bladeCenter, startRadius: 2, endCenter: bladeCenter, endRadius: 28, options: [])
+            lookDown = true
+            torsoTilt = frame == 0 ? 0.20 : 0.32
+            torsoCenter = CGPoint(x: frame == 0 ? 114 : 120, y: frame == 0 ? 122 : 128)
+            headCenter = CGPoint(x: torsoCenter.x + 16, y: torsoCenter.y - 64)
+            bHip = CGPoint(x: torsoCenter.x - 10, y: 156); bKnee = CGPoint(x: 92, y: 192);  bAnkle = CGPoint(x: 80, y: 226)
+            fHip = CGPoint(x: torsoCenter.x + 12, y: 156); fKnee = CGPoint(x: 150, y: 190); fAnkle = CGPoint(x: 146, y: 226)
+            bShoulder = CGPoint(x: torsoCenter.x + 2, y: torsoCenter.y - 24)
+            fShoulder = CGPoint(x: torsoCenter.x + 14, y: torsoCenter.y - 22)
+            if frame == 0 {
+                shovelGrip = CGPoint(x: 132, y: 74); shovelTip = CGPoint(x: 186, y: 198)
+                bHand = CGPoint(x: 136, y: 84); fHand = CGPoint(x: 154, y: 122)
+            } else {
+                shovelGrip = CGPoint(x: 144, y: 92); shovelTip = CGPoint(x: 198, y: 238)
+                bHand = CGPoint(x: 146, y: 98); fHand = CGPoint(x: 166, y: 144)
             }
-            b.alb.fillEllipse(in: bladeRect.insetBy(dx: 8, dy: 8))
-            b.alb.restoreGState()
+            bElbow = CGPoint(x: 112, y: 106)
+            fElbow = CGPoint(x: 136, y: 128)
+            glowHex = 0x38F6FF
 
-            b.setEmissive(bladeHex, intensity: 1.0, shininess: 0.95)
-            b.em.fillEllipse(in: CGRect(x: bladeCenter.x - 18, y: bladeCenter.y - 14, width: 36, height: 28))
+        case let .fill(frame):
+            lookDown = true
+            torsoTilt = frame == 0 ? 0.16 : 0.28
+            torsoCenter = CGPoint(x: 116, y: 122)
+            headCenter = CGPoint(x: torsoCenter.x + 14, y: torsoCenter.y - 64)
+            bHip = CGPoint(x: 104, y: 156); bKnee = CGPoint(x: 88, y: 192);  bAnkle = CGPoint(x: 78, y: 226)
+            fHip = CGPoint(x: 128, y: 156); fKnee = CGPoint(x: 148, y: 190); fAnkle = CGPoint(x: 146, y: 226)
+            bShoulder = CGPoint(x: torsoCenter.x, y: torsoCenter.y - 24)
+            fShoulder = CGPoint(x: torsoCenter.x + 12, y: torsoCenter.y - 22)
+            if frame == 0 {
+                shovelGrip = CGPoint(x: 124, y: 94); shovelTip = CGPoint(x: 204, y: 188)
+                bHand = CGPoint(x: 132, y: 102); fHand = CGPoint(x: 160, y: 136)
+            } else {
+                shovelGrip = CGPoint(x: 136, y: 106); shovelTip = CGPoint(x: 224, y: 226)
+                bHand = CGPoint(x: 142, y: 114); fHand = CGPoint(x: 174, y: 154)
+            }
+            bElbow = CGPoint(x: 110, y: 112)
+            fElbow = CGPoint(x: 134, y: 134)
+            glowHex = 0xFFE64B
         }
 
-        // Helmet (drawn last so visor commands silhouette)
-        drawExplorerHelmet(b, center: CGPoint(x: torsoX + 3, y: torsoY - 56), radius: 43, facingRight: !isClimb, tiltRad: tilt)
+        // Far leg + far arm (unless climbing rear view)
+        drawJointedLeg(b, hip: bHip, knee: bKnee, ankle: bAnkle, toeDir: isClimb ? -1 : 1, isBack: true)
+        if !isClimb {
+            drawJointedArm(b, shoulder: bShoulder, elbow: bElbow, hand: bHand, isBack: true)
+        } else {
+            // Shovel strapped across back while climbing
+            drawShovel(b, gripStart: shovelGrip, bladeTip: shovelTip, emissiveBladeHex: nil)
+        }
+
+        // Front leg
+        drawJointedLeg(b, hip: fHip, knee: fKnee, ankle: fAnkle, toeDir: 1, isBack: false)
+
+        // Tailored Crimson Work Jacket Torso + Dark Utility Belt
+        b.alb.saveGState()
+        b.h.saveGState()
+        b.alb.translateBy(x: torsoCenter.x, y: torsoCenter.y)
+        b.alb.rotate(by: torsoTilt)
+        b.h.translateBy(x: torsoCenter.x, y: torsoCenter.y)
+        b.h.rotate(by: torsoTilt)
+
+        let jacketW: CGFloat = isClimb ? 54 : 44
+        let jacketH: CGFloat = 68
+        let jacketRect = CGRect(x: -jacketW * 0.5, y: -34, width: jacketW, height: jacketH)
+        let jacketPath = CGPath(roundedRect: jacketRect, cornerWidth: 12, cornerHeight: 12, transform: nil)
+        b.alb.saveGState()
+        b.alb.addPath(jacketPath)
+        b.alb.clip()
+        b.linearGrad(b.alb, rect: jacketRect, topHex: 0xFF4F5E, bottomHex: 0x991220)
+        // Fabric collar & chest pocket seam
+        b.alb.setFillColor(b.rgba(0x700B16, 0.72))
+        b.alb.fill(CGRect(x: -10, y: -34, width: 22, height: 11))
+        if !isClimb {
+            b.alb.setStrokeColor(b.rgba(0x520710, 0.75))
+            b.alb.setLineWidth(2.6)
+            b.alb.stroke(CGRect(x: 2, y: -14, width: 14, height: 16))
+        }
+        b.alb.restoreGState()
+        b.alb.addPath(jacketPath)
+        b.alb.setStrokeColor(b.rgba(0x2B040A, 0.85))
+        b.alb.setLineWidth(2.8)
+        b.alb.strokePath()
+
+        // Leather utility belt + brass buckle
+        let beltRect = CGRect(x: -jacketW * 0.5 - 1, y: 21, width: jacketW + 2, height: 11)
+        b.linearGrad(b.alb, rect: beltRect, topHex: 0x3D4657, bottomHex: 0x161B24)
+        if !isClimb {
+            b.alb.setFillColor(b.rgba(0xFFE04B))
+            b.alb.fill(CGRect(x: 4, y: 23, width: 11, height: 7))
+        }
+
+        b.h.setFillColor(b.grayCol(0.84))
+        b.h.fill(jacketRect)
+        b.h.restoreGState()
+        b.alb.restoreGState()
+
+        // Head
+        if isClimb {
+            // Back of head with dark hair + collar
+            let backHead = CGRect(x: 106, y: 26, width: 44, height: 48)
+            b.radialSphere(b.alb, rect: backHead, hi: b.rgba(0x4D3C42), mid: b.rgba(0x241B1F), dark: b.rgba(0x100B0E))
+            b.heightDome(backHead, peak: 0.90, base: 0.40)
+            drawJointedArm(b, shoulder: bShoulder, elbow: bElbow, hand: bHand, isBack: false)
+            drawJointedArm(b, shoulder: fShoulder, elbow: fElbow, hand: fHand, isBack: false)
+        } else {
+            drawHumanHead(b, center: headCenter, scale: 1.0, tiltRad: torsoTilt * 0.55, lookDown: lookDown)
+            // Shovel in foreground hands, then front arm over shaft
+            drawShovel(b, gripStart: shovelGrip, bladeTip: shovelTip, emissiveBladeHex: glowHex)
+            drawJointedArm(b, shoulder: fShoulder, elbow: fElbow, hand: fHand, isBack: false)
+        }
     }
 
-    // MARK: - Monster Painting (3 Distinct 2027 Biomechanical Creatures)
+    // MARK: - Squat Horned Monster Painting (Classic Space Panic Silhouette Reimagined)
 
     private enum MonsterStyle {
         case red, green, blue
@@ -1129,185 +1410,227 @@ public final class SpriteAtlasBuilder {
         case walk0, walk1, trapped, falling
     }
 
+    private static func drawCurvedHorn(_ b: BrushCtx, base: CGPoint, tip: CGPoint, ctrl: CGPoint, width: CGFloat, hexHi: UInt32, hexMid: UInt32, hexDark: UInt32, glow: Bool) {
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: base.x - width * 0.55, y: base.y))
+        p.addQuadCurve(to: tip, control: CGPoint(x: ctrl.x - width * 0.3, y: ctrl.y))
+        p.addQuadCurve(to: CGPoint(x: base.x + width * 0.55, y: base.y), control: CGPoint(x: ctrl.x + width * 0.45, y: ctrl.y + width * 0.35))
+        p.closeSubpath()
+
+        b.alb.saveGState()
+        b.alb.addPath(p)
+        b.alb.clip()
+        b.linearGrad(b.alb, rect: CGRect(x: min(base.x, tip.x) - 24, y: min(base.y, tip.y) - 10, width: abs(tip.x - base.x) + 48, height: abs(tip.y - base.y) + 28), topHex: hexHi, bottomHex: hexDark)
+        b.alb.restoreGState()
+        b.alb.addPath(p)
+        b.alb.setStrokeColor(b.rgba(0x140A12, 0.85))
+        b.alb.setLineWidth(3)
+        b.alb.strokePath()
+
+        b.h.saveGState()
+        b.h.addPath(p)
+        b.h.setFillColor(b.grayCol(0.86))
+        b.h.fillPath()
+        b.h.restoreGState()
+
+        if glow {
+            b.setEmissive(hexMid, intensity: 0.52, shininess: 0.92)
+            b.em.fillEllipse(in: CGRect(x: tip.x - 10, y: tip.y - 10, width: 20, height: 20))
+        }
+    }
+
     private static func drawMonster(_ b: BrushCtx, style: MonsterStyle, pose: MonsterPose) {
         let hiHex: UInt32
         let midHex: UInt32
         let darkHex: UInt32
-        let accentHex: UInt32
+        let hornHi: UInt32
+        let hornMid: UInt32
+        let hornDark: UInt32
         let eyeHex: UInt32
-        let bellyHex: UInt32
 
         switch style {
         case .red:
-            hiHex = 0xFF6B78; midHex = 0xD91632; darkHex = 0x520412
-            accentHex = 0xFFE64B; eyeHex = 0xFFF066; bellyHex = 0x8A0E22
+            hiHex = 0xFF5C6C; midHex = 0xCC142C; darkHex = 0x4E0410
+            hornHi = 0xFFF380; hornMid = 0xFFD026; hornDark = 0x995B00
+            eyeHex = 0xFFF6C2
         case .green:
-            hiHex = 0x62FF9A; midHex = 0x16B856; darkHex = 0x05421D
-            accentHex = 0xFF42F0; eyeHex = 0xEAFF4B; bellyHex = 0x0D6B33
+            hiHex = 0x5EFF94; midHex = 0x14A84B; darkHex = 0x053D19
+            hornHi = 0xFF96FA; hornMid = 0xFF3BF0; hornDark = 0x6E0A68
+            eyeHex = 0xEAFF66
         case .blue:
-            hiHex = 0x68D8FF; midHex = 0x1D5EFF; darkHex = 0x10145C
-            accentHex = 0xFFE64B; eyeHex = 0xFFE84F; bellyHex = 0x132E96
+            hiHex = 0x5CD2FF; midHex = 0x1A5BE6; darkHex = 0x0B1554
+            hornHi = 0xFFF380; hornMid = 0xFFD026; hornDark = 0x8F5600
+            eyeHex = 0xFFEE70
         }
 
         let isTrapped: Bool
         let isFalling: Bool
-        let step: CGFloat
+        let stepOffset: CGFloat
         switch pose {
-        case .walk0: isTrapped = false; isFalling = false; step = -18
-        case .walk1: isTrapped = false; isFalling = false; step = 18
-        case .trapped: isTrapped = true; isFalling = false; step = 0
-        case .falling: isTrapped = false; isFalling = true; step = 0
+        case .walk0: isTrapped = false; isFalling = false; stepOffset = -12
+        case .walk1: isTrapped = false; isFalling = false; stepOffset = 12
+        case .trapped: isTrapped = true; isFalling = false; stepOffset = 0
+        case .falling: isTrapped = false; isFalling = true; stepOffset = 0
         }
 
-        let bodyRect = isTrapped
-            ? CGRect(x: 56, y: 84, width: 144, height: 116)
-            : (style == .green
-               ? CGRect(x: 48, y: 66, width: 160, height: 132)
-               : CGRect(x: 52, y: 70, width: 152, height: 126))
+        // Wide squat arched carapace (NOT a sphere!): ~1.48:1 aspect ratio
+        let carapaceTop: CGFloat = isTrapped ? 78 : 74
+        let carapaceBot: CGFloat = isTrapped ? 202 : 204
+        let carapaceLeft: CGFloat = isTrapped ? 30 : 22
+        let carapaceRight: CGFloat = isTrapped ? 226 : 234
+        let carapaceW = carapaceRight - carapaceLeft
 
-        // Rank Headgear (drawn behind carapace crest)
+        // Sweeping Horns perched directly above the brows (matching classic arcade silhouette)
         switch style {
         case .red:
-            // Twin articulated bio-antennae with glowing nodes
-            for side in [-1.0, 1.0] {
-                let base = CGPoint(x: 128 + CGFloat(side) * 32, y: bodyRect.minY + 18)
-                let tip = CGPoint(x: 128 + CGFloat(side) * 58, y: bodyRect.minY - 38)
-                drawCapsuleSegment(b, a: base, c: tip, radius: 6, fillHex: midHex, hiHex: hiHex, heightVal: 0.72)
-                let bulb = CGRect(x: tip.x - 12, y: tip.y - 12, width: 24, height: 24)
-                b.radialSphere(b.alb, rect: bulb, hi: b.rgba(0xFFFFFF), mid: b.rgba(accentHex), dark: b.rgba(0xB37800))
-                b.setEmissive(accentHex, intensity: 1.0, shininess: 0.95)
-                b.em.fillEllipse(in: bulb)
-            }
+            // Classic outward-sweeping curved golden horns
+            drawCurvedHorn(b, base: CGPoint(x: 92, y: carapaceTop + 16), tip: CGPoint(x: 34, y: carapaceTop - 30), ctrl: CGPoint(x: 78, y: carapaceTop - 22), width: 20, hexHi: hornHi, hexMid: hornMid, hexDark: hornDark, glow: true)
+            drawCurvedHorn(b, base: CGPoint(x: 164, y: carapaceTop + 16), tip: CGPoint(x: 222, y: carapaceTop - 30), ctrl: CGPoint(x: 178, y: carapaceTop - 22), width: 20, hexHi: hornHi, hexMid: hornMid, hexDark: hornDark, glow: true)
         case .green:
-            // Curved twin heavy obsidian/magenta horns + dorsal spines
-            for side in [-1.0, 1.0] {
-                b.alb.beginPath()
-                b.alb.move(to: CGPoint(x: 128 + CGFloat(side) * 44, y: bodyRect.minY + 26))
-                b.alb.addQuadCurve(
-                    to: CGPoint(x: 128 + CGFloat(side) * 78, y: bodyRect.minY - 46),
-                    control: CGPoint(x: 128 + CGFloat(side) * 76, y: bodyRect.minY + 4)
-                )
-                b.alb.addQuadCurve(
-                    to: CGPoint(x: 128 + CGFloat(side) * 20, y: bodyRect.minY + 14),
-                    control: CGPoint(x: 128 + CGFloat(side) * 52, y: bodyRect.minY - 8)
-                )
-                b.alb.closePath()
-                b.alb.setFillColor(b.rgba(accentHex))
-                b.alb.fillPath()
-                b.setEmissive(accentHex, intensity: 0.85, shininess: 0.9)
-                b.em.fillEllipse(in: CGRect(x: 128 + CGFloat(side) * 66 - 12, y: bodyRect.minY - 44, width: 24, height: 26))
-            }
+            // Thick aggressive curved magenta bull horns + center dorsal spike
+            drawCurvedHorn(b, base: CGPoint(x: 88, y: carapaceTop + 18), tip: CGPoint(x: 26, y: carapaceTop - 38), ctrl: CGPoint(x: 64, y: carapaceTop - 16), width: 26, hexHi: hornHi, hexMid: hornMid, hexDark: hornDark, glow: true)
+            drawCurvedHorn(b, base: CGPoint(x: 168, y: carapaceTop + 18), tip: CGPoint(x: 230, y: carapaceTop - 38), ctrl: CGPoint(x: 192, y: carapaceTop - 16), width: 26, hexHi: hornHi, hexMid: hornMid, hexDark: hornDark, glow: true)
+            drawCurvedHorn(b, base: CGPoint(x: 128, y: carapaceTop + 12), tip: CGPoint(x: 128, y: carapaceTop - 28), ctrl: CGPoint(x: 124, y: carapaceTop - 8), width: 16, hexHi: hornHi, hexMid: hornMid, hexDark: hornDark, glow: false)
         case .blue:
-            // Triple Apex Plasma Crown
-            let spikes: [(CGFloat, CGFloat, CGFloat)] = [(-44, 18, -36), (0, 6, -56), (44, 18, -36)]
-            for (sx, baseOffY, tipOffY) in spikes {
-                b.alb.beginPath()
-                b.alb.move(to: CGPoint(x: 128 + sx - 16, y: bodyRect.minY + baseOffY))
-                b.alb.addLine(to: CGPoint(x: 128 + sx * 1.18, y: bodyRect.minY + tipOffY))
-                b.alb.addLine(to: CGPoint(x: 128 + sx + 16, y: bodyRect.minY + baseOffY))
-                b.alb.closePath()
-                b.alb.setFillColor(b.rgba(accentHex))
-                b.alb.fillPath()
-                b.setEmissive(accentHex, intensity: 1.0, shininess: 0.95)
-                b.em.fillEllipse(in: CGRect(x: 128 + sx * 1.18 - 10, y: bodyRect.minY + tipOffY, width: 20, height: 22))
-            }
+            // Triple apex sweeping energy crest
+            drawCurvedHorn(b, base: CGPoint(x: 84, y: carapaceTop + 18), tip: CGPoint(x: 36, y: carapaceTop - 34), ctrl: CGPoint(x: 68, y: carapaceTop - 18), width: 20, hexHi: hornHi, hexMid: hornMid, hexDark: hornDark, glow: true)
+            drawCurvedHorn(b, base: CGPoint(x: 128, y: carapaceTop + 10), tip: CGPoint(x: 128, y: carapaceTop - 44), ctrl: CGPoint(x: 126, y: carapaceTop - 18), width: 22, hexHi: hornHi, hexMid: hornMid, hexDark: hornDark, glow: true)
+            drawCurvedHorn(b, base: CGPoint(x: 172, y: carapaceTop + 18), tip: CGPoint(x: 220, y: carapaceTop - 34), ctrl: CGPoint(x: 188, y: carapaceTop - 18), width: 20, hexHi: hornHi, hexMid: hornMid, hexDark: hornDark, glow: true)
         }
 
-        // Legs (unless squeezed deep in hole)
+        // Wide-set short tucked scuttling crab legs (NOT long sphere legs)
         if !isTrapped {
-            let lFootY: CGFloat = isFalling ? 206 : (226 - max(0, step) * 0.45)
-            let rFootY: CGFloat = isFalling ? 206 : (226 - max(0, -step) * 0.45)
-            let lFootX: CGFloat = isFalling ? 78 : (98 + step * 0.55)
-            let rFootX: CGFloat = isFalling ? 178 : (158 - step * 0.55)
-            drawCapsuleSegment(b, a: CGPoint(x: 102, y: 174), c: CGPoint(x: lFootX, y: lFootY), radius: 14, fillHex: darkHex, hiHex: midHex, heightVal: 0.62)
-            drawCapsuleSegment(b, a: CGPoint(x: 154, y: 174), c: CGPoint(x: rFootX, y: rFootY), radius: 14, fillHex: midHex, hiHex: hiHex, heightVal: 0.68)
+            let lx0: CGFloat = isFalling ? 44 : 58 + stepOffset * 0.5
+            let rx0: CGFloat = isFalling ? 212 : 198 - stepOffset * 0.5
+            let lFootY: CGFloat = isFalling ? 222 : (234 - max(0, stepOffset) * 0.6)
+            let rFootY: CGFloat = isFalling ? 222 : (234 - max(0, -stepOffset) * 0.6)
+            // 2 outer crab legs + 2 inner feet tucked under scalloped shell skirt
+            drawTaperedLimb(b, from: CGPoint(x: 78, y: 184), to: CGPoint(x: lx0, y: lFootY), startRadius: 14, endRadius: 9, baseHex: midHex, hiHex: hiHex, darkHex: darkHex, heightBase: 0.35, heightPeak: 0.72)
+            drawTaperedLimb(b, from: CGPoint(x: 178, y: 184), to: CGPoint(x: rx0, y: rFootY), startRadius: 14, endRadius: 9, baseHex: midHex, hiHex: hiHex, darkHex: darkHex, heightBase: 0.35, heightPeak: 0.72)
+            drawTaperedLimb(b, from: CGPoint(x: 108, y: 190), to: CGPoint(x: 102 - stepOffset * 0.4, y: rFootY), startRadius: 11, endRadius: 8, baseHex: darkHex, hiHex: midHex, darkHex: darkHex, heightBase: 0.32, heightPeak: 0.64)
+            drawTaperedLimb(b, from: CGPoint(x: 148, y: 190), to: CGPoint(x: 154 + stepOffset * 0.4, y: lFootY), startRadius: 11, endRadius: 8, baseHex: darkHex, hiHex: midHex, darkHex: darkHex, heightBase: 0.32, heightPeak: 0.64)
+        } else {
+            // Trapped: frantic stubby claws gripping left & right rim of the broken girder
+            drawTaperedLimb(b, from: CGPoint(x: 42, y: 148), to: CGPoint(x: 14, y: 120), startRadius: 11, endRadius: 7, baseHex: midHex, hiHex: hiHex, darkHex: darkHex, heightBase: 0.35, heightPeak: 0.75)
+            drawTaperedLimb(b, from: CGPoint(x: 214, y: 148), to: CGPoint(x: 242, y: 120), startRadius: 11, endRadius: 7, baseHex: midHex, hiHex: hiHex, darkHex: darkHex, heightBase: 0.35, heightPeak: 0.75)
         }
 
-        // Clawed Arms (frantic raised arms when trapped or falling)
-        let armY: CGFloat = (isTrapped || isFalling) ? 62 : 146
-        drawCapsuleSegment(b, a: CGPoint(x: 68, y: 132), c: CGPoint(x: 28, y: armY), radius: 11, fillHex: midHex, hiHex: hiHex, heightVal: 0.68)
-        drawCapsuleSegment(b, a: CGPoint(x: 188, y: 132), c: CGPoint(x: 228, y: armY), radius: 11, fillHex: midHex, hiHex: hiHex, heightVal: 0.68)
-        // Bright claws
-        for clawCenter in [CGPoint(x: 26, y: armY), CGPoint(x: 230, y: armY)] {
-            b.alb.setFillColor(b.rgba(accentHex))
-            b.alb.fillEllipse(in: CGRect(x: clawCenter.x - 10, y: clawCenter.y - 10, width: 20, height: 20))
+        // Build Wide Squat Scalloped Carapace Silhouette (Flat-bottom arched Space Panic bug shape)
+        let shell = CGMutablePath()
+        let scallopBottom = carapaceBot - 8
+        shell.move(to: CGPoint(x: carapaceLeft, y: scallopBottom))
+        // Left cheek -> broad flat-ish arched crown -> right cheek
+        shell.addQuadCurve(
+            to: CGPoint(x: 128, y: carapaceTop),
+            control: CGPoint(x: carapaceLeft - 4, y: carapaceTop + 10)
+        )
+        shell.addQuadCurve(
+            to: CGPoint(x: carapaceRight, y: scallopBottom),
+            control: CGPoint(x: carapaceRight + 4, y: carapaceTop + 10)
+        )
+        // 3 distinctive scalloped armored arches along the lower skirt
+        let wStep = carapaceW / 3.0
+        for sIdx in stride(from: 2, through: 0, by: -1) {
+            let rx1 = carapaceLeft + CGFloat(sIdx) * wStep
+            let rx0 = rx1 + wStep
+            shell.addQuadCurve(
+                to: CGPoint(x: rx1, y: scallopBottom),
+                control: CGPoint(x: (rx0 + rx1) * 0.5, y: scallopBottom + 22)
+            )
         }
+        shell.closeSubpath()
 
-        // Sculpted Biomechanical Carapace Body with Chitin Rim & Dorsal Plating
-        b.radialSphere(b.alb, rect: bodyRect, hi: b.rgba(hiHex), mid: b.rgba(midHex), dark: b.rgba(darkHex))
-        b.alb.setStrokeColor(b.rgba(0x0B0812, 0.88))
-        b.alb.setLineWidth(4.5)
-        b.alb.strokeEllipse(in: bodyRect)
-        // Sculpted brow/temple armor ridges
-        b.alb.setStrokeColor(b.rgba(darkHex, 0.72))
-        b.alb.setLineWidth(4.0)
-        b.alb.strokeEllipse(in: bodyRect.insetBy(dx: 16, dy: 14))
-        b.heightDome(bodyRect, peak: 0.96, base: 0.28)
-
-        // Armored Belly Plate
-        let bellyRect = CGRect(x: bodyRect.midX - 42, y: bodyRect.midY + 8, width: 84, height: bodyRect.height * 0.40)
         b.alb.saveGState()
-        b.alb.addEllipse(in: bellyRect)
+        b.alb.addPath(shell)
         b.alb.clip()
-        b.alb.setFillColor(b.rgba(bellyHex, 0.85))
-        b.alb.fill(bellyRect)
-        for ry in stride(from: bellyRect.minY + 12, through: bellyRect.maxY - 8, by: 14) {
-            b.alb.setFillColor(b.rgba(0x0A0812, 0.45))
-            b.alb.fill(CGRect(x: bellyRect.minX, y: ry, width: bellyRect.width, height: 4))
+        // Sculpted angled armor gradient (top dome highlight -> deep underside shadow)
+        let sCols = [b.rgba(hiHex), b.rgba(midHex), b.rgba(darkHex)] as CFArray
+        if let g = CGGradient(colorsSpace: b.rgb, colors: sCols, locations: [0.0, 0.52, 1.0]) {
+            b.alb.drawLinearGradient(
+                g,
+                start: CGPoint(x: 128, y: carapaceTop),
+                end: CGPoint(x: 128, y: carapaceBot + 8),
+                options: []
+            )
+        }
+        // Layered chitin armor plate crease arcs across carapace
+        b.alb.setStrokeColor(b.rgba(darkHex, 0.75))
+        b.alb.setLineWidth(4.5)
+        for plateY in [carapaceTop + 26, carapaceBot - 36] {
+            b.alb.move(to: CGPoint(x: carapaceLeft + 14, y: plateY + 12))
+            b.alb.addQuadCurve(to: CGPoint(x: carapaceRight - 14, y: plateY + 12), control: CGPoint(x: 128, y: plateY - 12))
+            b.alb.strokePath()
         }
         b.alb.restoreGState()
 
-        // Glowing Bio-Vents / Shoulder Markings
-        b.setEmissive(accentHex, intensity: 0.70, shininess: 0.88)
-        b.em.fillEllipse(in: CGRect(x: bodyRect.minX + 18, y: bodyRect.minY + 42, width: 16, height: 10))
-        b.em.fillEllipse(in: CGRect(x: bodyRect.maxX - 34, y: bodyRect.minY + 42, width: 16, height: 10))
+        b.alb.addPath(shell)
+        b.alb.setStrokeColor(b.rgba(0x100814, 0.92))
+        b.alb.setLineWidth(4.2)
+        b.alb.strokePath()
 
-        // Predatory Eyes (wide & panicked if trapped, fierce scowling otherwise)
-        let eyeW: CGFloat = isTrapped ? 30 : 28
-        let eyeH: CGFloat = isTrapped ? 34 : 26
-        let eyeY: CGFloat = bodyRect.minY + 34
-        for (ex, tiltDir) in [(bodyRect.midX - 24, 1.0), (bodyRect.midX + 24, -1.0)] {
+        // Contoured flat-dome armor height map inside shell
+        b.h.saveGState()
+        b.h.addPath(shell)
+        b.h.clip()
+        let hCols = [b.grayCol(0.88), b.grayCol(0.68), b.grayCol(0.28)] as CFArray
+        if let hg = CGGradient(colorsSpace: b.gray, colors: hCols, locations: [0.0, 0.55, 1.0]) {
+            b.h.drawLinearGradient(hg, start: CGPoint(x: 128, y: carapaceTop), end: CGPoint(x: 128, y: carapaceBot + 10), options: [])
+        }
+        b.h.restoreGState()
+
+        // Glowing dorsal bio-vents on outer shoulders
+        b.setEmissive(hornMid, intensity: 0.45, shininess: 0.88)
+        b.em.fillEllipse(in: CGRect(x: carapaceLeft + 18, y: carapaceTop + 34, width: 16, height: 10))
+        b.em.fillEllipse(in: CGRect(x: carapaceRight - 34, y: carapaceTop + 34, width: 16, height: 10))
+
+        // Large Expressive Predatory Eyes (high up under horns just like classic arcade screenshot)
+        let eyeW: CGFloat = isTrapped ? 36 : 38
+        let eyeH: CGFloat = isTrapped ? 34 : 30
+        let eyeY: CGFloat = carapaceTop + 28
+        for (ex, tiltDir) in [(100.0, 1.0), (156.0, -1.0)] {
             let eRect = CGRect(x: ex - eyeW * 0.5, y: eyeY, width: eyeW, height: eyeH)
-            // Dark orbital socket
+            // Deep recessed eye socket
             b.alb.setFillColor(b.rgba(0x0B0814))
             b.alb.fillEllipse(in: eRect.insetBy(dx: -4, dy: -4))
-            // Luminous iris
-            b.radialSphere(b.alb, rect: eRect, hi: b.rgba(0xFFFFFF), mid: b.rgba(eyeHex), dark: b.rgba(accentHex))
-            // Sharp slit pupil
-            b.alb.setFillColor(b.rgba(0x0C0914))
-            b.alb.fillEllipse(in: CGRect(x: ex - 4 + CGFloat(tiltDir) * 2, y: eyeY + 5, width: 8, height: eyeH - 10))
+            b.radialSphere(b.alb, rect: eRect, hi: b.rgba(0xFFFFFF), mid: b.rgba(eyeHex), dark: b.rgba(hornMid))
 
-            // Fierce brow ridge when not panicked
+            // Heavy scowling chitin brow ridge
             if !isTrapped {
                 b.alb.setStrokeColor(b.rgba(darkHex))
                 b.alb.setLineWidth(8)
-                b.alb.move(to: CGPoint(x: ex - 16, y: eyeY - (tiltDir > 0 ? 4 : -4)))
-                b.alb.addLine(to: CGPoint(x: ex + 16, y: eyeY - (tiltDir < 0 ? 4 : -4)))
+                b.alb.move(to: CGPoint(x: ex - 18, y: eyeY - (tiltDir > 0 ? 1 : -3)))
+                b.alb.addLine(to: CGPoint(x: ex + 18, y: eyeY - (tiltDir < 0 ? 1 : -3)))
                 b.alb.strokePath()
             }
 
-            b.setEmissive(eyeHex, intensity: 0.58, shininess: 0.96)
+            // Crisp dark pupils looking purposefully forward/inward
+            let pupilRect = CGRect(x: ex - 5 + CGFloat(tiltDir) * 3, y: eyeY + 6, width: 11, height: eyeH - 12)
+            b.alb.setFillColor(b.rgba(0x0C0914))
+            b.alb.fillEllipse(in: pupilRect)
+
+            // Restrained emissive eye glow with black pupil cutout so pupils stay sharp!
+            b.setEmissive(eyeHex, intensity: 0.42, shininess: 0.96)
             b.em.fillEllipse(in: eRect)
             b.em.setFillColor(b.rgba(0x000000, 1.0))
-            b.em.fillEllipse(in: CGRect(x: ex - 4 + CGFloat(tiltDir) * 2, y: eyeY + 5, width: 8, height: eyeH - 10))
+            b.em.fillEllipse(in: pupilRect)
         }
 
-        // Snarling Jaw & Fangs
-        let mouthRect = CGRect(x: bodyRect.midX - 36, y: bodyRect.midY + 2, width: 72, height: isTrapped ? 32 : 24)
+        // Wide Snarling Fanged Maw tucked under eyes
+        let mouthW: CGFloat = 86
+        let mouthRect = CGRect(x: 128 - mouthW * 0.5, y: carapaceTop + 72, width: mouthW, height: isTrapped ? 34 : 26)
+        let mPath = CGPath(roundedRect: mouthRect, cornerWidth: 10, cornerHeight: 10, transform: nil)
         b.alb.saveGState()
-        let mPath = CGPath(roundedRect: mouthRect, cornerWidth: 11, cornerHeight: 11, transform: nil)
         b.alb.addPath(mPath)
-        b.alb.setFillColor(b.rgba(0x120612))
+        b.alb.setFillColor(b.rgba(0x140610))
         b.alb.fillPath()
         b.alb.addPath(mPath)
         b.alb.clip()
-        // White fangs along top & bottom jaw
         b.alb.setFillColor(b.rgba(0xFFFDF0))
-        for fx in stride(from: mouthRect.minX + 6, through: mouthRect.maxX - 14, by: 15) {
+        for fx in stride(from: mouthRect.minX + 6, through: mouthRect.maxX - 16, by: 16) {
             b.alb.beginPath()
             b.alb.move(to: CGPoint(x: fx, y: mouthRect.minY))
-            b.alb.addLine(to: CGPoint(x: fx + 5, y: mouthRect.minY + 12))
-            b.alb.addLine(to: CGPoint(x: fx + 10, y: mouthRect.minY))
+            b.alb.addLine(to: CGPoint(x: fx + 6, y: mouthRect.minY + 13))
+            b.alb.addLine(to: CGPoint(x: fx + 12, y: mouthRect.minY))
             b.alb.closePath()
             b.alb.fillPath()
         }

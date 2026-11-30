@@ -60,6 +60,79 @@ func vGrad(rect: CGRect, topHex: UInt32, botHex: UInt32) {
     ctx.restoreGState()
 }
 
+func drawSquatMonster(centerX cx: CGFloat, baseY by: CGFloat, w: CGFloat, h: CGFloat, hiHex: UInt32, midHex: UInt32, darkHex: UInt32, hornHex: UInt32, isTrapped: Bool) {
+    // Sweeping outward curved horns (Y-up quartz coordinates)
+    for side in [-1.0, 1.0] {
+        ctx.beginPath()
+        ctx.move(to: CGPoint(x: cx + CGFloat(side) * w * 0.16, y: by + h * 0.80))
+        ctx.addQuadCurve(to: CGPoint(x: cx + CGFloat(side) * w * 0.44, y: by + h * 1.18), control: CGPoint(x: cx + CGFloat(side) * w * 0.24, y: by + h * 1.12))
+        ctx.addQuadCurve(to: CGPoint(x: cx + CGFloat(side) * w * 0.08, y: by + h * 0.88), control: CGPoint(x: cx + CGFloat(side) * w * 0.28, y: by + h * 0.96))
+        ctx.closePath()
+        ctx.setFillColor(rgba(hornHex))
+        ctx.fillPath()
+    }
+
+    // Short tucked feet
+    if !isTrapped {
+        ctx.setFillColor(rgba(midHex))
+        ctx.fillEllipse(in: CGRect(x: cx - w * 0.36, y: by - 6, width: w * 0.20, height: 26))
+        ctx.fillEllipse(in: CGRect(x: cx + w * 0.16, y: by - 6, width: w * 0.20, height: 26))
+    }
+
+    // Wide squat arched carapace with scalloped lower skirt
+    let x0 = cx - w * 0.5
+    let x1 = cx + w * 0.5
+    let topY = by + h * 0.96
+    let skirtY = by + h * 0.16
+    let shell = CGMutablePath()
+    shell.move(to: CGPoint(x: x0, y: skirtY))
+    shell.addQuadCurve(to: CGPoint(x: cx, y: topY), control: CGPoint(x: x0, y: topY * 0.98))
+    shell.addQuadCurve(to: CGPoint(x: x1, y: skirtY), control: CGPoint(x: x1, y: topY * 0.98))
+    let step = w / 3.0
+    for i in stride(from: 2, through: 0, by: -1) {
+        let rx0 = x0 + CGFloat(i) * step
+        let rx1 = rx0 + step
+        shell.addQuadCurve(to: CGPoint(x: rx0, y: skirtY), control: CGPoint(x: (rx0 + rx1) * 0.5, y: by - 4))
+    }
+    shell.closeSubpath()
+
+    ctx.saveGState()
+    ctx.addPath(shell)
+    ctx.clip()
+    let cols = [rgba(hiHex), rgba(midHex), rgba(darkHex)] as CFArray
+    if let g = CGGradient(colorsSpace: colorSpace, colors: cols, locations: [0, 0.55, 1]) {
+        ctx.drawLinearGradient(g, start: CGPoint(x: cx, y: topY), end: CGPoint(x: cx, y: by), options: [])
+    }
+    ctx.restoreGState()
+    ctx.addPath(shell)
+    ctx.setStrokeColor(rgba(0x100814, 0.9))
+    ctx.setLineWidth(6)
+    ctx.strokePath()
+
+    // Large eyes with pupils
+    let eyeY = by + h * 0.48
+    for sx in [-w * 0.15, w * 0.15] {
+        let eRect = CGRect(x: cx + sx - 18, y: eyeY, width: 36, height: 30)
+        radialSphere(rect: eRect, hi: 0xFFFFFF, mid: 0xFFF399, dark: 0xE6A000)
+        ctx.setFillColor(rgba(0x100816))
+        ctx.fillEllipse(in: CGRect(x: cx + sx - 6, y: eyeY + 6, width: 12, height: 18))
+    }
+
+    // Fanged maw
+    let jawRect = CGRect(x: cx - w * 0.22, y: by + h * 0.22, width: w * 0.44, height: 22)
+    ctx.setFillColor(rgba(0x140610))
+    ctx.fill(jawRect)
+    ctx.setFillColor(rgba(0xFFFDF0))
+    for fx in stride(from: jawRect.minX + 6, through: jawRect.maxX - 14, by: 18) {
+        ctx.beginPath()
+        ctx.move(to: CGPoint(x: fx, y: jawRect.maxY))
+        ctx.addLine(to: CGPoint(x: fx + 6, y: jawRect.minY + 6))
+        ctx.addLine(to: CGPoint(x: fx + 12, y: jawRect.maxY))
+        ctx.closePath()
+        ctx.fillPath()
+    }
+}
+
 let iconRect = CGRect(x: 24, y: 24, width: 976, height: 976)
 let clipPath = CGPath(roundedRect: iconRect, cornerWidth: 224, cornerHeight: 224, transform: nil)
 ctx.addPath(clipPath)
@@ -89,10 +162,8 @@ ctx.restoreGState()
 
 // Metallic Golden Ladder on left
 let ladderX: CGFloat = 198
-let rYs = stride(from: CGFloat(150), through: CGFloat(890), by: 92)
-for ry in rYs {
-    let rung = CGRect(x: ladderX - 54, y: ry - 8, width: 108, height: 16)
-    vGrad(rect: rung, topHex: 0xFFF3B0, botHex: 0x8F5412)
+for ry in stride(from: CGFloat(150), through: CGFloat(890), by: 92) {
+    vGrad(rect: CGRect(x: ladderX - 54, y: ry - 8, width: 108, height: 16), topHex: 0xFFF3B0, botHex: 0x8F5412)
 }
 for railX in [ladderX - 54, ladderX + 34] {
     let rail = CGRect(x: railX, y: 80, width: 20, height: 870)
@@ -107,10 +178,8 @@ for railX in [ladderX - 54, ladderX + 34] {
 
 // 3D Shaded Steel I-Beam Girder Drawer
 func drawShadedGirder(x0: CGFloat, x1: CGFloat, y: CGFloat, moltenLeft: Bool = false, moltenRight: Bool = false) {
-    let h: CGFloat = 68
-    let web = CGRect(x: x0, y: y + 14, width: x1 - x0, height: h - 28)
-    vGrad(rect: web, topHex: 0x1D3252, botHex: 0x0F1C32)
-
+    let h: CGFloat = 64
+    vGrad(rect: CGRect(x: x0, y: y + 14, width: x1 - x0, height: h - 28), topHex: 0x1D3252, botHex: 0x0F1C32)
     ctx.setLineCap(.round)
     ctx.setLineWidth(11)
     ctx.setStrokeColor(rgba(0x1E6CE0))
@@ -123,17 +192,13 @@ func drawShadedGirder(x0: CGFloat, x1: CGFloat, y: CGFloat, moltenLeft: Bool = f
         tx += 64
     }
     ctx.strokePath()
-
     ctx.setFillColor(rgba(0x56EFFF, 0.90))
     ctx.fill(CGRect(x: x0, y: y + h * 0.5 - 3, width: x1 - x0, height: 6))
-
     vGrad(rect: CGRect(x: x0, y: y + h - 16, width: x1 - x0, height: 16), topHex: 0xC6F6FF, botHex: 0x1A78E8)
     vGrad(rect: CGRect(x: x0, y: y, width: x1 - x0, height: 14), topHex: 0x3596FF, botHex: 0x103064)
-
     for rx in stride(from: x0 + 28, through: x1 - 24, by: 68) {
         radialSphere(rect: CGRect(x: rx - 6, y: y + h - 13, width: 12, height: 12), hi: 0xFFFFFF, mid: 0x8FC4FF, dark: 0x1B3966)
     }
-
     if moltenRight {
         ctx.setFillColor(rgba(0xFF7B1C))
         ctx.fill(CGRect(x: x1 - 14, y: y, width: 14, height: h))
@@ -149,119 +214,64 @@ func drawShadedGirder(x0: CGFloat, x1: CGFloat, y: CGFloat, moltenLeft: Bool = f
 }
 
 drawShadedGirder(x0: 36, x1: 988, y: 125)
-drawShadedGirder(x0: 36, x1: 425, y: 420, moltenRight: true)
-drawShadedGirder(x0: 635, x1: 988, y: 420, moltenLeft: true)
-drawShadedGirder(x0: 36, x1: 988, y: 690)
+drawShadedGirder(x0: 36, x1: 410, y: 420, moltenRight: true)
+drawShadedGirder(x0: 630, x1: 988, y: 420, moltenLeft: true)
+drawShadedGirder(x0: 36, x1: 988, y: 720)
 
-// Shaded Trapped Red Monster peeking from molten hole
-let mx: CGFloat = 530
-let my: CGFloat = 445
+// Wide Squat Trapped Red Monster wedged into molten opening
+drawSquatMonster(centerX: 520, baseY: 365, w: 205, h: 145, hiHex: 0xFF5C6C, midHex: 0xCC142C, darkHex: 0x4E0410, hornHex: 0xFFD026, isTrapped: true)
+
+// Wide Squat Green Boss patrolling top deck
+drawSquatMonster(centerX: 745, baseY: 790, w: 185, h: 130, hiHex: 0x5EFF94, midHex: 0x14A84B, darkHex: 0x053D19, hornHex: 0xFF3BF0, isTrapped: false)
+
+// Realistic Human Miner on right side of middle girder (red jacket, cyan trousers, boots, dark hair, holding steel-cyan shovel)
+let hx: CGFloat = 786
+let hy: CGFloat = 484 // standing on girder top (y=420 + h=64)
+// Cyan trousers legs + boots
 ctx.setLineCap(.round)
-ctx.setLineWidth(14)
-ctx.setStrokeColor(rgba(0xC8102C))
-ctx.move(to: CGPoint(x: mx - 42, y: my + 60))
-ctx.addLine(to: CGPoint(x: mx - 68, y: my + 128))
-ctx.move(to: CGPoint(x: mx + 42, y: my + 60))
-ctx.addLine(to: CGPoint(x: mx + 68, y: my + 128))
+ctx.setLineWidth(28)
+ctx.setStrokeColor(rgba(0x13638A))
+ctx.move(to: CGPoint(x: hx - 12, y: hy + 96))
+ctx.addLine(to: CGPoint(x: hx - 28, y: hy + 18))
 ctx.strokePath()
-// Panicked raised claws
-ctx.setLineWidth(18)
-ctx.move(to: CGPoint(x: mx - 76, y: my + 10))
-ctx.addLine(to: CGPoint(x: mx - 118, y: my + 78))
-ctx.move(to: CGPoint(x: mx + 76, y: my + 10))
-ctx.addLine(to: CGPoint(x: mx + 118, y: my + 78))
+ctx.setStrokeColor(rgba(0x26B5E8))
+ctx.move(to: CGPoint(x: hx + 16, y: hy + 96))
+ctx.addLine(to: CGPoint(x: hx + 34, y: hy + 18))
 ctx.strokePath()
-radialSphere(rect: CGRect(x: mx - 82, y: my + 114, width: 28, height: 28), hi: 0xFFFFFF, mid: 0xFFE64B, dark: 0x996400)
-radialSphere(rect: CGRect(x: mx + 54, y: my + 114, width: 28, height: 28), hi: 0xFFFFFF, mid: 0xFFE64B, dark: 0x996400)
+vGrad(rect: CGRect(x: hx - 52, y: hy, width: 42, height: 22), topHex: 0x6E5240, botHex: 0x2B1E17)
+vGrad(rect: CGRect(x: hx + 14, y: hy, width: 44, height: 22), topHex: 0x6E5240, botHex: 0x2B1E17)
+// Red tactical jacket
+vGrad(rect: CGRect(x: hx - 32, y: hy + 90, width: 68, height: 96), topHex: 0xFF4F5E, botHex: 0x991220)
+vGrad(rect: CGRect(x: hx - 34, y: hy + 90, width: 72, height: 18), topHex: 0x3D4657, botHex: 0x161B24)
+// Human face & swept dark hair (facing left toward monster)
+radialSphere(rect: CGRect(x: hx - 28, y: hy + 190, width: 58, height: 64), hi: 0xFFE3CB, mid: 0xE0A27A, dark: 0x965B3B)
+ctx.setFillColor(rgba(0x241B1F))
+ctx.fillEllipse(in: CGRect(x: hx - 28, y: hy + 226, width: 64, height: 34))
+ctx.setFillColor(rgba(0xFFFFFF))
+ctx.fillEllipse(in: CGRect(x: hx - 20, y: hy + 212, width: 14, height: 10))
+ctx.setFillColor(rgba(0x162438))
+ctx.fillEllipse(in: CGRect(x: hx - 18, y: hy + 214, width: 7, height: 7))
 
-let mRect = CGRect(x: mx - 88, y: my - 74, width: 176, height: 164)
-radialSphere(rect: mRect, hi: 0xFF6E7A, mid: 0xD41430, dark: 0x45020E)
-ctx.setStrokeColor(rgba(0x14040C, 0.9))
-ctx.setLineWidth(6)
-ctx.strokeEllipse(in: mRect)
-
-// Armored belly plate & orbital sockets
-radialSphere(rect: CGRect(x: mx - 48, y: my + 12, width: 34, height: 38), hi: 0xFFFFFF, mid: 0xFFF066, dark: 0xE68A00)
-radialSphere(rect: CGRect(x: mx + 14, y: my + 12, width: 34, height: 38), hi: 0xFFFFFF, mid: 0xFFF066, dark: 0xE68A00)
-ctx.setFillColor(rgba(0x100816))
-ctx.fillEllipse(in: CGRect(x: mx - 35, y: my + 18, width: 10, height: 24))
-ctx.fillEllipse(in: CGRect(x: mx + 25, y: my + 18, width: 10, height: 24))
-ctx.setFillColor(rgba(0x160512))
-ctx.fill(CGRect(x: mx - 44, y: my - 34, width: 88, height: 24))
-ctx.setFillColor(rgba(0xFFFDF0))
-for fx in stride(from: mx - 36, through: mx + 24, by: 20) {
-    ctx.beginPath()
-    ctx.move(to: CGPoint(x: fx, y: my - 10))
-    ctx.addLine(to: CGPoint(x: fx + 7, y: my - 24))
-    ctx.addLine(to: CGPoint(x: fx + 14, y: my - 10))
-    ctx.closePath()
-    ctx.fillPath()
-}
-
-// Green Boss patrolling top girder
-let gx: CGFloat = 765
-let gy: CGFloat = 755
-ctx.setFillColor(rgba(0xFF3BF0))
-for side in [-1.0, 1.0] {
-    ctx.beginPath()
-    ctx.move(to: CGPoint(x: gx + CGFloat(side) * 38, y: gy + 84))
-    ctx.addLine(to: CGPoint(x: gx + CGFloat(side) * 78, y: gy + 154))
-    ctx.addLine(to: CGPoint(x: gx + CGFloat(side) * 18, y: gy + 102))
-    ctx.closePath()
-    ctx.fillPath()
-}
-let gRect = CGRect(x: gx - 68, y: gy - 4, width: 136, height: 126)
-radialSphere(rect: gRect, hi: 0x6BFF9E, mid: 0x16B856, dark: 0x043D1B)
-ctx.setStrokeColor(rgba(0x08140E, 0.85))
-ctx.setLineWidth(5)
-ctx.strokeEllipse(in: gRect)
-radialSphere(rect: CGRect(x: gx - 38, y: gy + 50, width: 26, height: 28), hi: 0xFFFFFF, mid: 0xEAFF4B, dark: 0x9BB800)
-radialSphere(rect: CGRect(x: gx + 12, y: gy + 50, width: 26, height: 28), hi: 0xFFFFFF, mid: 0xEAFF4B, dark: 0x9BB800)
-ctx.setFillColor(rgba(0x0B0814))
-ctx.fillEllipse(in: CGRect(x: gx - 29, y: gy + 55, width: 8, height: 16))
-ctx.fillEllipse(in: CGRect(x: gx + 21, y: gy + 55, width: 8, height: 16))
-
-// Space Explorer on right deck swinging Plasma Cutter with Sparks
-let px: CGFloat = 772
-let py: CGFloat = 492
-vGrad(rect: CGRect(x: px + 26, y: py + 12, width: 32, height: 68), topHex: 0xFF4C5E, botHex: 0x8F1124)
-vGrad(rect: CGRect(x: px - 38, y: py - 2, width: 76, height: 92), topHex: 0xF2F7FF, botHex: 0x6E82A4)
-// Shoulder pauldron + chest cyan telemetry
-vGrad(rect: CGRect(x: px - 42, y: py + 62, width: 84, height: 22), topHex: 0x566887, botHex: 0x242F44)
-ctx.setFillColor(rgba(0x38F6FF))
-ctx.fill(CGRect(x: px - 22, y: py + 32, width: 24, height: 16))
-
-radialSphere(rect: CGRect(x: px - 54, y: py + 74, width: 108, height: 102), hi: 0xFFFFFF, mid: 0xD8E3F2, dark: 0x4A5975)
-let visorRect = CGRect(x: px - 48, y: py + 98, width: 64, height: 48)
-let visorPath = CGPath(roundedRect: visorRect, cornerWidth: 22, cornerHeight: 22, transform: nil)
-ctx.saveGState()
-ctx.addPath(visorPath)
-ctx.clip()
-radialSphere(rect: visorRect, hi: 0x85FFFF, mid: 0x0A8BE6, dark: 0x041B3E)
-ctx.setFillColor(rgba(0xFFFFFF, 0.88))
-ctx.fillEllipse(in: CGRect(x: visorRect.minX + 8, y: visorRect.maxY - 16, width: 30, height: 10))
-ctx.restoreGState()
-
-// Plasma Cutter Arc & Sparks
-let bladePos = CGPoint(x: px - 122, y: py - 10)
-radialGlow(center: bladePos, radius: 145, hex: 0x38F6FF, peakAlpha: 0.72)
-ctx.setStrokeColor(rgba(0xE8F2FF))
+// Arms & Steel-Cyan Excavation Shovel plunging into cut
+let gripEnd = CGPoint(x: hx - 34, y: hy + 184)
+let bladePos = CGPoint(x: hx - 144, y: hy + 4)
+radialGlow(center: bladePos, radius: 135, hex: 0x38F6FF, peakAlpha: 0.65)
+ctx.setStrokeColor(rgba(0xFF4F5E))
+ctx.setLineWidth(20)
+ctx.move(to: CGPoint(x: hx - 22, y: hy + 162))
+ctx.addLine(to: gripEnd)
+ctx.strokePath()
+ctx.setStrokeColor(rgba(0xA4B8D4))
 ctx.setLineWidth(14)
-ctx.move(to: CGPoint(x: px - 22, y: py + 38))
+ctx.move(to: gripEnd)
 ctx.addLine(to: bladePos)
 ctx.strokePath()
-radialSphere(rect: CGRect(x: bladePos.x - 26, y: bladePos.y - 18, width: 52, height: 36), hi: 0xFFFFFF, mid: 0x38F6FF, dark: 0x0088FF)
+radialSphere(rect: CGRect(x: bladePos.x - 28, y: bladePos.y - 22, width: 56, height: 44), hi: 0xE8FCFF, mid: 0x45D6FF, dark: 0x0E5280)
 
-// Bright sparks flying off plasma cut
-ctx.setLineCap(.round)
+// Plasma Sparks
 ctx.setLineWidth(6)
-for (sx, sy, dx, dy) in [
-    (640.0, 480.0, -34.0, 26.0),
-    (636.0, 472.0, -42.0, -18.0),
-    (626.0, 486.0, -28.0, 46.0),
-    (652.0, 496.0, -18.0, 38.0)
-] {
-    ctx.setStrokeColor(rgba(0xFFE66B, 0.95))
+for (sx, sy, dx, dy) in [(640.0, 488.0, -34.0, 32.0), (634.0, 476.0, -44.0, -14.0), (656.0, 496.0, -24.0, 52.0)] {
+    ctx.setStrokeColor(rgba(0xFFE66B, 0.96))
     ctx.move(to: CGPoint(x: sx, y: sy))
     ctx.addLine(to: CGPoint(x: sx + dx, y: sy + dy))
     ctx.strokePath()

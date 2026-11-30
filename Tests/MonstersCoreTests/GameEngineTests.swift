@@ -37,6 +37,45 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(engine.girders[0][4].digProgress, 0.0)
     }
 
+    func testSmartActionDigsHoleToOpenStaysOpenWhileHeldAndFillsOnNextPress() {
+        let (store, dir) = makeTempStore()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let engine = GameEngine(highScoreStore: store)
+        engine.clearForTesting(level: 1)
+        engine.spawnTestMonster(kind: .red, floor: 3, col: 10, dirX: 1, speed: 0)
+        engine.setPlayerForTesting(floor: 0, col: 4, facing: 1)
+
+        // Hold Space / Left Click / Cross / A continuously -> opens hole and keeps it open while held
+        for _ in 0..<60 {
+            engine.update(dt: 1.0 / 60.0, input: PlayerInput(smartActionHeld: true))
+        }
+        XCTAssertTrue(engine.girders[0][4].isOpen)
+
+        // Release for a frame, then hold Smart Action again -> fills the empty open hole
+        engine.update(dt: 1.0 / 60.0, input: PlayerInput())
+        for _ in 0..<45 {
+            engine.update(dt: 1.0 / 60.0, input: PlayerInput(smartActionHeld: true))
+        }
+        XCTAssertEqual(engine.girders[0][4].digProgress, 0.0)
+
+        // Holding Smart Action beside an open hole with a trapped monster drops it immediately
+        engine.setHoleForTesting(floor: 0, col: 6, progress: 1.0)
+        let redId = engine.spawnTestMonster(kind: .red, floor: 0, col: 5, dirX: 1, speed: 120.0)
+        for _ in 0..<30 {
+            engine.update(dt: 1.0 / 60.0)
+            if let m = engine.monsters.first(where: { $0.id == redId }), case .trapped = m.state { break }
+        }
+        engine.setPlayerForTesting(floor: 0, col: 5, facing: 1)
+        engine.update(dt: 1.0 / 60.0, input: PlayerInput(smartActionHeld: true))
+        for _ in 0..<60 {
+            engine.update(dt: 1.0 / 60.0)
+            if !engine.monsters.contains(where: { $0.id == redId }) { break }
+        }
+        XCTAssertFalse(engine.monsters.contains(where: { $0.id == redId }))
+        XCTAssertEqual(engine.score, 100)
+    }
+
     func testRedMonsterTrappedAndDroppedOneFloorDiesFor100Points() {
         let (store, dir) = makeTempStore()
         defer { try? FileManager.default.removeItem(at: dir) }

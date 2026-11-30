@@ -750,9 +750,9 @@ public final class MetalRenderer: NSObject {
     }
 
     private func buildDynamicLights(engine: GameEngine, palette: LevelPalette, time: Float, shake: SIMD2<Float>) {
-        // 1. Player helmet beam projected slightly forward so he illuminates ahead without self-overexposure
-        let pPos = SIMD2<Float>(Float(engine.player.pos.x) + Float(engine.player.facing) * 20.0, Float(engine.player.pos.y) - 18.0) + shake
-        lights.append(SceneLight(pos: pPos, z: 54, radius: 165, color: SIMD3<Float>(0.36, 0.88, 1.0), intensity: 0.65))
+        // 1. Hero flashlight / shovel work glow projected forward onto the deck
+        let pPos = SIMD2<Float>(Float(engine.player.pos.x) + Float(engine.player.facing) * 26.0, Float(engine.player.pos.y) - 30.0) + shake
+        lights.append(SceneLight(pos: pPos, z: 58, radius: 175, color: SIMD3<Float>(0.92, 0.96, 1.0), intensity: 0.55))
 
         // 2. Active plasma cutter / weld arc light
         switch engine.player.action {
@@ -980,12 +980,13 @@ public final class MetalRenderer: NSObject {
 
         let px = Float(player.pos.x) + shake.x
         let py = Float(player.pos.y) + shake.y
-        let size: Float = 49.0
+        // Bay clearance between decks is 88px; 76x76 quad with 90% cell fill renders hero ~69px (~78% bay height)
+        let size: Float = 76.0
 
         // Contact ground shadow
         if !player.onLadder {
             emitLitQuad(
-                rect: CGRect(x: Double(px - 17), y: Double(py - 4), width: 34, height: 10),
+                rect: CGRect(x: Double(px - 22), y: Double(py - 5), width: 44, height: 11),
                 uv: atlas.uvRect(for: .softGlow),
                 color: SIMD4<Float>(0, 0, 0, 0.58),
                 emissiveTint: SIMD4<Float>(0, 0, 0, 1),
@@ -998,23 +999,32 @@ public final class MetalRenderer: NSObject {
             uv = SIMD4<Float>(uv.z, uv.y, uv.x, uv.w)
         }
 
-        let bob: Float = player.onLadder ? 0.0 : sinf(Float(player.animPhase) * 2.0) * 1.2
-        let oxyPulse = 0.85 + 0.12 * sinf(time * 5.0)
+        let bob: Float = player.onLadder ? 0.0 : sinf(Float(player.animPhase) * 2.0) * 1.4
+        let isActiveWork: Bool
+        switch player.action {
+        case .digging, .filling: isActiveWork = true
+        case .none: isActiveWork = false
+        }
+        let emGain: Float = isActiveWork ? (0.95 + 0.18 * sinf(time * 24.0)) : 0.35
         emitLitQuad(
             rect: CGRect(x: Double(px - size * 0.5), y: Double(py - size + 4.5 + bob), width: Double(size), height: Double(size)),
             uv: uv,
-            color: SIMD4<Float>(0.96, 0.98, 1.02, 1.0),
-            emissiveTint: SIMD4<Float>(0.35, 1.05, 1.15, flipX),
-            params: SIMD4<Float>(1.0, 0.92 * oxyPulse, 1.25, 0.18)
+            color: SIMD4<Float>(1.0, 1.0, 1.0, 1.0),
+            emissiveTint: SIMD4<Float>(0.55, 1.15, 1.25, flipX),
+            params: SIMD4<Float>(1.0, emGain, 1.15, 0.14)
         )
     }
 
     private func drawMonster(_ monster: Monster, shake: SIMD2<Float>, time: Float) {
         var cx = Float(monster.pos.x) + shake.x
         var cy = Float(monster.pos.y) + shake.y
-        let size: Float = monster.kind == .green ? 52.0 : 49.0
-        var drawW = size
-        var drawH = size
+        var drawW: Float
+        var drawH: Float
+        switch monster.kind {
+        case .red:   drawW = 58.0; drawH = 48.0
+        case .green: drawW = 62.0; drawH = 50.0
+        case .blue:  drawW = 62.0; drawH = 52.0
+        }
         var flipX: Float = monster.dirX >= 0 ? 1.0 : -1.0
 
         let sprite: SpriteID
@@ -1031,24 +1041,24 @@ public final class MetalRenderer: NSObject {
             sprite = Int(monster.animPhase * 1.2) % 2 == 0 ? walkPair.0 : walkPair.1
             // Contact shadow under monster
             emitLitQuad(
-                rect: CGRect(x: Double(cx - 18), y: Double(cy - 4), width: 36, height: 10),
+                rect: CGRect(x: Double(cx - 22), y: Double(cy - 5), width: 44, height: 11),
                 uv: atlas.uvRect(for: .softGlow),
-                color: SIMD4<Float>(0, 0, 0, 0.56),
+                color: SIMD4<Float>(0, 0, 0, 0.58),
                 emissiveTint: SIMD4<Float>(0, 0, 0, 1),
                 params: SIMD4<Float>(0, 0, 1, 0)
             )
         case .trapped:
             sprite = walkPair.2
-            drawW = 36.0
-            drawH = 36.0
+            drawW = 46.0
+            drawH = 38.0
             cx += sinf(time * 30.0 + Float(monster.id)) * 2.2
-            cy += 10.0
+            cy += 8.0
             flipX = 1.0
         case .falling:
             sprite = walkPair.3
             rotation = sinf(time * 16.0 + Float(monster.id)) * 0.35
             flipX = 1.0
-            emitAdditiveSprite(.softGlow, center: SIMD2<Float>(cx, cy - 26), size: SIMD2<Float>(36, 54), rotation: 0, color: SIMD4<Float>(monsterLightRGB(monster.kind).x * 0.42, monsterLightRGB(monster.kind).y * 0.42, monsterLightRGB(monster.kind).z * 0.42, 0.42))
+            emitAdditiveSprite(.softGlow, center: SIMD2<Float>(cx, cy - 26), size: SIMD2<Float>(40, 56), rotation: 0, color: SIMD4<Float>(monsterLightRGB(monster.kind).x * 0.42, monsterLightRGB(monster.kind).y * 0.42, monsterLightRGB(monster.kind).z * 0.42, 0.42))
         case .stunned:
             sprite = walkPair.0
         }
@@ -1059,7 +1069,7 @@ public final class MetalRenderer: NSObject {
         }
 
         let mRGB = monsterLightRGB(monster.kind)
-        let center = SIMD2<Float>(cx, cy - drawH * 0.5 + 5.5)
+        let center = SIMD2<Float>(cx, cy - drawH * 0.5 + 5.0)
         emitLitQuadRotated(
             center: center,
             size: SIMD2<Float>(drawW, drawH),
@@ -1067,14 +1077,14 @@ public final class MetalRenderer: NSObject {
             uv: uv,
             color: SIMD4<Float>(1, 1, 1, 1),
             emissiveTint: SIMD4<Float>(0.88 + mRGB.x * 0.25, 0.85 + mRGB.y * 0.25, 0.82 + mRGB.z * 0.25, flipX),
-            params: SIMD4<Float>(1.0, 0.92, 1.25, 0.22)
+            params: SIMD4<Float>(1.0, 0.85, 1.2, 0.18)
         )
 
         // Orbiting glowing holographic stun stars
         if case .stunned = monster.state {
             for i in 0..<3 {
                 let a = time * 6.5 + Float(i) * (2.0 * .pi / 3.0)
-                let sx = cx + cosf(a) * 18.0
+                let sx = cx + cosf(a) * 20.0
                 let sy = cy - drawH + 2.0 + sinf(a) * 5.0
                 emitAdditiveSprite(
                     .stunStar,
@@ -1324,7 +1334,7 @@ public final class MetalRenderer: NSObject {
             (.blueWalk0, "3 FLOOR DROP", "900 PTS", SIMD4<Float>(0.35, 0.85, 1.30, 1.0), 542)
         ]
         for (sp, rule, pts, col, cx) in legend {
-            emitOverlaySprite(rect: CGRect(x: Double(cx - 66), y: 218, width: 42, height: 42), uv: atlas.uvRect(for: sp), color: SIMD4<Float>(1, 1, 1, 1))
+            emitOverlaySprite(rect: CGRect(x: Double(cx - 72), y: 221, width: 48, height: 39), uv: atlas.uvRect(for: sp), color: SIMD4<Float>(1, 1, 1, 1))
             emitText(rule, x: cx - 18, y: 220, fontSize: 10.0, style: .hudLabel, align: .left, color: SIMD4<Float>(0.85, 0.92, 1.0, 0.90))
             emitText(pts, x: cx - 18, y: 237, fontSize: 13.5, style: .hudNumber, align: .left, color: col)
         }

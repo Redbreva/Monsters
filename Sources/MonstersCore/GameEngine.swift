@@ -52,11 +52,18 @@ public final class GameEngine {
 
     public let highScoreStore: HighScoreStore
 
+    private enum SmartActionLatch {
+        case none
+        case digging
+        case filling
+    }
+
     private var nextMonsterId: Int = 1
     private var stepSoundTimer: Double = 0
     private var digSoundTimer: Double = 0
     private var lowOxygenBeepTimer: Double = 0
     private var oxygenTickCount: Int = 0
+    private var smartActionLatch: SmartActionLatch = .none
     private var pendingSoundEvents: [GameSoundEvent] = []
     private var pendingHapticEvents: [HapticEvent] = []
 
@@ -103,6 +110,7 @@ public final class GameEngine {
         isPaused = false
         screenShake = 0
         extraLifeFlashTimer = 0
+        smartActionLatch = .none
         setupLevel(1, enterPlaying: true)
         phase = .levelIntro(timer: 1.5)
         pendingSoundEvents.append(.levelStart)
@@ -355,6 +363,7 @@ public final class GameEngine {
         sparks.removeAll()
         oxygen = Double(levelConfig.startingOxygen)
         lowOxygenBeepTimer = 0
+        smartActionLatch = .none
 
         // Spawn explorer at bottom center
         player = Player(pos: Vec2(ArenaSpec.colCenterX(8), ArenaSpec.floorY(5)), floor: 5)
@@ -382,6 +391,7 @@ public final class GameEngine {
     private func respawnAfterDeath() {
         girders = Array(repeating: Array(repeating: GirderTile(), count: ArenaSpec.cols), count: ArenaSpec.floors)
         oxygen = Double(levelConfig.startingOxygen)
+        smartActionLatch = .none
         player = Player(pos: Vec2(ArenaSpec.colCenterX(8), ArenaSpec.floorY(5)), floor: 5)
         player.invulnTimer = 2.0
 
@@ -417,15 +427,33 @@ public final class GameEngine {
 
     private func updatePlayer(dt: Double, input: PlayerInput) {
         player.action = .none
+        if !input.smartActionHeld {
+            smartActionLatch = .none
+        }
 
         // 1. Handle Dig / Fill / Smart Action when standing on a girder
         if !player.onLadder && (input.smartActionHeld || input.digHeld || input.fillHeld) {
             if input.smartActionHeld {
-                if performFillIfAvailable(dt: dt) {
-                    return
+                if hasTrappedMonsterWithinReach() {
+                    smartActionLatch = .filling
+                    if performFillIfAvailable(dt: dt) {
+                        return
+                    }
+                } else if smartActionLatch == .none {
+                    smartActionLatch = hasOpenHoleWithinReach() ? .filling : .digging
                 }
-                if performDigIfAvailable(dt: dt) {
-                    return
+
+                switch smartActionLatch {
+                case .filling:
+                    if performFillIfAvailable(dt: dt) {
+                        return
+                    }
+                case .digging:
+                    if performDigIfAvailable(dt: dt) {
+                        return
+                    }
+                case .none:
+                    break
                 }
             } else if input.fillHeld {
                 if performFillIfAvailable(dt: dt) {
@@ -527,18 +555,51 @@ public final class GameEngine {
         return nil
     }
 
+    private func candidateActionColumns() -> [Int] {
+        let curCol = ArenaSpec.colForX(player.pos.x)
+        return [curCol, curCol + player.facing, curCol - player.facing]
+    }
+
+    private func hasTrappedMonsterWithinReach() -> Bool {
+        for col in candidateActionColumns() where col >= 0 && col < ArenaSpec.cols {
+            guard abs(player.pos.x - ArenaSpec.colCenterX(col)) <= 40.0 else { continue }
+            if monsters.contains(where: {
+                if case let .trapped(tFloor, tCol, _) = $0.state {
+                    return tFloor == player.floor && tCol == col
+                }
+                return false
+            }) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func hasOpenHoleWithinReach() -> Bool {
+        candidateActionColumns().contains(where: {
+            $0 >= 0 && $0 < ArenaSpec.cols &&
+            girders[player.floor][$0].isOpen &&
+            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 40.0
+        })
+    }
+
     private func performDigIfAvailable(dt: Double) -> Bool {
         let curCol = ArenaSpec.colForX(player.pos.x)
-        let candidateCols = [curCol, curCol + player.facing, curCol - player.facing]
+        let candidateCols = candidateActionColumns()
         guard let targetCol = candidateCols.first(where: {
             $0 >= 0 && $0 < ArenaSpec.cols &&
             canDig(floor: player.floor, col: $0) &&
             !girders[player.floor][$0].isOpen &&
-            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 28.0
+            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 40.0
         }) else {
             return false
         }
 
+        if targetCol > curCol {
+            player.facing = 1
+        } else if targetCol < curCol {
+            player.facing = -1
+        }
         player.action = .digging(floor: player.floor, col: targetCol)
         player.animPhase += dt * 18.0
         let wasOpen = girders[player.floor][targetCol].isOpen
@@ -570,17 +631,22 @@ public final class GameEngine {
 
     private func performFillIfAvailable(dt: Double) -> Bool {
         let curCol = ArenaSpec.colForX(player.pos.x)
-        let candidateCols = [curCol, curCol + player.facing, curCol - player.facing]
+        let candidateCols = candidateActionColumns()
 
         // 1. Prioritize filling a hole that has a trapped monster
         for col in candidateCols where col >= 0 && col < ArenaSpec.cols {
-            guard abs(player.pos.x - ArenaSpec.colCenterX(col)) <= 32.0 else { continue }
+            guard abs(player.pos.x - ArenaSpec.colCenterX(col)) <= 40.0 else { continue }
             if let mIdx = monsters.firstIndex(where: {
                 if case let .trapped(tFloor, tCol, _) = $0.state {
                     return tFloor == player.floor && tCol == col
                 }
                 return false
             }) {
+                if col > curCol {
+                    player.facing = 1
+                } else if col < curCol {
+                    player.facing = -1
+                }
                 player.action = .filling(floor: player.floor, col: col)
                 girders[player.floor][col].digProgress = 0.0
                 monsters[mIdx].state = .falling(startFloor: player.floor, col: col, floorsFallen: 0, vy: 120.0)
@@ -598,11 +664,16 @@ public final class GameEngine {
         guard let targetCol = candidateCols.first(where: {
             $0 >= 0 && $0 < ArenaSpec.cols &&
             girders[player.floor][$0].digProgress > 0.0 &&
-            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 30.0
+            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 40.0
         }) else {
             return false
         }
 
+        if targetCol > curCol {
+            player.facing = 1
+        } else if targetCol < curCol {
+            player.facing = -1
+        }
         player.action = .filling(floor: player.floor, col: targetCol)
         player.animPhase += dt * 18.0
         girders[player.floor][targetCol].digProgress = max(0.0, girders[player.floor][targetCol].digProgress - dt * 2.3)

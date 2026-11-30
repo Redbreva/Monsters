@@ -56,9 +56,10 @@ private func runPreviewExport(outputDir: String) -> Never {
     playEngine.spawnTestMonster(kind: .green, floor: 0, col: 4, dirX: 1, speed: 75.0)
     playEngine.spawnTestMonster(kind: .blue, floor: 3, col: 7, dirX: 1, speed: 82.0)
     playEngine.spawnTestMonster(kind: .red, floor: 4, col: 13, dirX: -1, speed: 75.0)
-    playEngine.setPlayerForTesting(floor: 2, col: 11, facing: 1)
-    for _ in 0..<4 {
-        playEngine.update(dt: 1.0 / 60.0, input: PlayerInput(digHeld: true))
+    // Position miner on floor 2 col 10 digging adjacent col 11 using smartActionHeld to verify smart-dig!
+    playEngine.setPlayerForTesting(floor: 2, col: 10, facing: 1)
+    for _ in 0..<18 {
+        playEngine.update(dt: 1.0 / 60.0, input: PlayerInput(smartActionHeld: true))
     }
 
     guard let playImg = renderer.renderOffscreenImage(engine: playEngine, time: 3.6, pixelSize: size) else {
