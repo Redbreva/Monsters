@@ -47,20 +47,28 @@ Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussi
 
 ## Building & Running
 
+Everything builds outside iCloud Drive, in `~/Developer/Builds/Monsters` (`MONSTERS_BUILD_DIR` to change it).
+
 ```zsh
 ./bundle_app.sh
-open "Monsters.app"
+open ~/Developer/Builds/Monsters/Monsters.app
 ```
 
 ### Run Unit Tests
 
 ```zsh
-swift test
+./run_tests.sh
+```
+
+Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/`):
+
+```zsh
+./package_release.sh 2.1
 ```
 
 ### Render Screenshots & Icon
 
 ```zsh
-.build/release/MonstersApp --snapshot snapshots
-.build/release/MonstersApp --icon assets/AppIcon.png
+~/Developer/Builds/Monsters/.build/release/MonstersApp --snapshot ~/Developer/Builds/Monsters/snapshots
+~/Developer/Builds/Monsters/.build/release/MonstersApp --icon assets/AppIcon.png
 ```
