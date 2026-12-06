@@ -1,10 +1,29 @@
-# Monsters (*Space Panic* Edition)
+# Monsters (*Space Panic* Edition) — v2.1
 
 A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Monsters** (*Space Panic* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
-![Title screen](docs/00_title.png)
+## Gallery
 
-## Visual & Audio Presentation
+| Title screen | Level 1 — Acorn Cyan Steel | Level 2 — Emerald Foundry |
+|---|---|---|
+| ![Title screen](docs/00_title.png) | ![Level 1 — Acorn Cyan Steel](docs/02_level1.png) | ![Level 2 — Emerald Foundry](docs/03_level2_emerald.png) |
+
+| Level 4 — Amber Scaffolding | Level 3 — Crimson Reactor (CRT) | 8-Colour Micro |
+|---|---|---|
+| ![Level 4 — Amber Scaffolding](docs/04_level4_amber.png) | ![Level 3 — Crimson Reactor (CRT)](docs/10_crt.png) | ![8-Colour Micro](docs/11_micro.png) |
+
+## Downloads
+
+| Release | What | Files |
+|---|---|---|
+| **v2.1** | Current version (this code) | `Monsters-v2.1-macOS-arm64.dmg`, `Monsters-v2.1-macOS-arm64.zip` |
+| **v2.0** | Earlier release | `Monsters-v2.0-macOS-arm64.dmg`, `Monsters-v2.0-macOS-arm64.zip` |
+
+Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Monsters.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
+
+## Key Features
+
+### Visual & Audio Presentation
 
 Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) and high-resolution procedural Core Graphics vector art:
 
@@ -16,19 +35,7 @@ Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussi
   - **8-Colour Micro** — 320×256 ordered Bayer dithering into the authentic 8-colour BBC Micro primary palette
 - **Real-Time 48 kHz Chip Synthesiser**: Band-limited polyBLEP square and LFSR-noise voices with hall reverb, original arcade title theme, frantic trapped-monster warble, digging/filling SFX, and cascading fall whistles.
 
-| Level 1 — Acorn Cyan Steel | Level 2 — Emerald Foundry |
-| --- | --- |
-| ![Level 1](docs/02_level1.png) | ![Level 2](docs/03_level2_emerald.png) |
-
-| Level 4 — Amber Scaffolding | Level 3 — Crimson Reactor (CRT) |
-| --- | --- |
-| ![Level 4](docs/04_level4_amber.png) | ![Arcade CRT](docs/10_crt.png) |
-
-| 8-Colour Micro | |
-| --- | --- |
-| ![8-Colour Micro](docs/11_micro.png) | |
-
-## Classic Arcade Gameplay (`MonstersCore`)
+### Classic Arcade Gameplay (`MonstersCore`)
 
 - **6-Floor Steel Girder & Ladder Arena** with 6 staggered sector layouts and cycling sector colour palettes.
 - **Dig & Fill Trap Strategy**: Dig floor traps anywhere except ladder junctions and bedrock floor 5; lure monsters into the breach, then fill the hole to drop them!
@@ -45,7 +52,13 @@ Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussi
 - **Mouse / Trackpad**: Cursor guides Hero horizontally and climbs nearby ladders; Left-click (hold) = Smart Dig/Fill, Right-click (hold) = Fill.
 - **PS5 DualSense / DualShock 4 / Xbox Controller**: Stick or D-pad walk & climb, `Cross`/`A` Smart Dig/Fill, `Square`/`X`/`L1`/`L2` Dig, `Circle`/`B`/`R1`/`R2` Fill, `Options`/`Menu` pause, plus `CoreHaptics` rumble and DualSense lightbar status feedback.
 
-## Building & Running
+## User Guide
+
+The illustrated user guide, `Monsters_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
+
+It is built from `docs/guide/Monsters_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout). Edit the Markdown, not the PDF: the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
+
+## Building & Testing
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Monsters` (`MONSTERS_BUILD_DIR` to change it).
 
@@ -73,6 +86,13 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/
 ~/Developer/Builds/Monsters/.build/release/MonstersApp --icon assets/AppIcon.png
 ```
 
-## User Guide
+## Project Structure
 
-The illustrated user guide, `Monsters_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on). The guide is built from `docs/guide/Monsters_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout): the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
+| Path | What |
+|---|---|
+| `Sources/MonstersCore/` | The game: engine (`GameEngine.swift`), entities, the floor layouts (`LevelLayouts.swift`), high scores |
+| `Sources/MonstersApp/` | The Mac app: Metal renderer and shaders (`Renderer.swift`, `Shaders.swift`), art and sprite atlas, screens and effects, audio, input, app icon and `--snapshot` |
+| `Tests/MonstersCoreTests/` | The tests |
+| `assets/` | The app icon |
+| `docs/` | The gallery pictures, and `guide/` (the user guide's source) |
+| `bundle_app.sh`, `run_tests.sh`, `package_release.sh` | Build the app, run the tests, make the release downloads |
