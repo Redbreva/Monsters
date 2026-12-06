@@ -72,3 +72,7 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/
 ~/Developer/Builds/Monsters/.build/release/MonstersApp --snapshot ~/Developer/Builds/Monsters/snapshots
 ~/Developer/Builds/Monsters/.build/release/MonstersApp --icon assets/AppIcon.png
 ```
+
+## User Guide
+
+The illustrated user guide, `Monsters_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on). The guide is built from `docs/guide/Monsters_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout): the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
