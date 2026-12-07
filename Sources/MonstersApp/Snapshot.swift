@@ -99,6 +99,9 @@ enum Snapshot {
         scene.displayMode = .micro
         shoot("11_micro")
         scene.displayMode = .modern
+        scene.debugSetView(CGSize(width: 960, height: 900), pixelHeight: 1200)
+        shoot("13_narrow")
+        scene.debugSetView(points, pixelHeight: CGFloat(px.h))
         scene.debugPause()
         shoot("12_pause")
     }

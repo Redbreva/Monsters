@@ -557,12 +557,18 @@ public final class GameEngine {
 
     private func candidateActionColumns() -> [Int] {
         let curCol = ArenaSpec.colForX(player.pos.x)
-        return [curCol, curCol + player.facing, curCol - player.facing]
+        return [curCol + player.facing, curCol - player.facing, curCol]
+    }
+
+    private func digCandidateColumns() -> [Int] {
+        let curCol = ArenaSpec.colForX(player.pos.x)
+        // Always dig into the deck tile directly in front of the explorer where the plasma spade strikes.
+        return [curCol + player.facing]
     }
 
     private func hasTrappedMonsterWithinReach() -> Bool {
         for col in candidateActionColumns() where col >= 0 && col < ArenaSpec.cols {
-            guard abs(player.pos.x - ArenaSpec.colCenterX(col)) <= 40.0 else { continue }
+            guard abs(player.pos.x - ArenaSpec.colCenterX(col)) <= 52.0 else { continue }
             if monsters.contains(where: {
                 if case let .trapped(tFloor, tCol, _) = $0.state {
                     return tFloor == player.floor && tCol == col
@@ -579,18 +585,18 @@ public final class GameEngine {
         candidateActionColumns().contains(where: {
             $0 >= 0 && $0 < ArenaSpec.cols &&
             girders[player.floor][$0].isOpen &&
-            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 40.0
+            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 52.0
         })
     }
 
     private func performDigIfAvailable(dt: Double) -> Bool {
         let curCol = ArenaSpec.colForX(player.pos.x)
-        let candidateCols = candidateActionColumns()
+        let candidateCols = digCandidateColumns()
         guard let targetCol = candidateCols.first(where: {
             $0 >= 0 && $0 < ArenaSpec.cols &&
             canDig(floor: player.floor, col: $0) &&
             !girders[player.floor][$0].isOpen &&
-            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 40.0
+            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 52.0
         }) else {
             return false
         }
@@ -635,7 +641,7 @@ public final class GameEngine {
 
         // 1. Prioritize filling a hole that has a trapped monster
         for col in candidateCols where col >= 0 && col < ArenaSpec.cols {
-            guard abs(player.pos.x - ArenaSpec.colCenterX(col)) <= 40.0 else { continue }
+            guard abs(player.pos.x - ArenaSpec.colCenterX(col)) <= 52.0 else { continue }
             if let mIdx = monsters.firstIndex(where: {
                 if case let .trapped(tFloor, tCol, _) = $0.state {
                     return tFloor == player.floor && tCol == col
@@ -664,7 +670,7 @@ public final class GameEngine {
         guard let targetCol = candidateCols.first(where: {
             $0 >= 0 && $0 < ArenaSpec.cols &&
             girders[player.floor][$0].digProgress > 0.0 &&
-            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 40.0
+            abs(player.pos.x - ArenaSpec.colCenterX($0)) <= 52.0
         }) else {
             return false
         }

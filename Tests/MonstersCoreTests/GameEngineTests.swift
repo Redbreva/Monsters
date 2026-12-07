@@ -21,6 +21,7 @@ final class GameEngineTests: XCTestCase {
         // Bottom bedrock floor 5 cannot be dug
         XCTAssertFalse(engine.canDig(floor: 5, col: 4))
 
+        // Stand at col 4 facing right (+1) -> digs tile in front (col 5), not under boots (col 4)
         engine.spawnTestMonster(kind: .red, floor: 3, col: 10, dirX: 1, speed: 0)
         engine.setPlayerForTesting(floor: 0, col: 4, facing: 1)
 
@@ -28,13 +29,39 @@ final class GameEngineTests: XCTestCase {
         for _ in 0..<45 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(digHeld: true))
         }
-        XCTAssertTrue(engine.girders[0][4].isOpen)
+        XCTAssertFalse(engine.girders[0][4].isOpen)
+        XCTAssertTrue(engine.girders[0][5].isOpen)
 
         // Fill until closed
         for _ in 0..<45 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(fillHeld: true))
         }
-        XCTAssertEqual(engine.girders[0][4].digProgress, 0.0)
+        XCTAssertEqual(engine.girders[0][5].digProgress, 0.0)
+    }
+
+    func testDiggingOpensTileInFrontOfShovelNotUnderFeet() {
+        let (store, dir) = makeTempStore()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let engine = GameEngine(highScoreStore: store)
+        engine.clearForTesting(level: 1)
+        engine.spawnTestMonster(kind: .red, floor: 3, col: 10, dirX: 1, speed: 0)
+
+        // Facing right at col 6 -> opens col 7, leaves col 6 intact
+        engine.setPlayerForTesting(floor: 0, col: 6, facing: 1)
+        for _ in 0..<45 {
+            engine.update(dt: 1.0 / 60.0, input: PlayerInput(digHeld: true))
+        }
+        XCTAssertTrue(engine.girders[0][7].isOpen)
+        XCTAssertEqual(engine.girders[0][6].digProgress, 0.0)
+
+        // Facing left at col 12 -> opens col 11, leaves col 12 intact
+        engine.setPlayerForTesting(floor: 0, col: 12, facing: -1)
+        for _ in 0..<45 {
+            engine.update(dt: 1.0 / 60.0, input: PlayerInput(digHeld: true))
+        }
+        XCTAssertTrue(engine.girders[0][11].isOpen)
+        XCTAssertEqual(engine.girders[0][12].digProgress, 0.0)
     }
 
     func testSmartActionDigsHoleToOpenStaysOpenWhileHeldAndFillsOnNextPress() {
@@ -46,18 +73,19 @@ final class GameEngineTests: XCTestCase {
         engine.spawnTestMonster(kind: .red, floor: 3, col: 10, dirX: 1, speed: 0)
         engine.setPlayerForTesting(floor: 0, col: 4, facing: 1)
 
-        // Hold Space / Left Click / Cross / A continuously -> opens hole and keeps it open while held
+        // Hold Space / Left Click / Cross / A continuously -> opens col 5 in front of shovel and keeps it open while held
         for _ in 0..<60 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(smartActionHeld: true))
         }
-        XCTAssertTrue(engine.girders[0][4].isOpen)
+        XCTAssertTrue(engine.girders[0][5].isOpen)
+        XCTAssertEqual(engine.girders[0][4].digProgress, 0.0)
 
         // Release for a frame, then hold Smart Action again -> fills the empty open hole
         engine.update(dt: 1.0 / 60.0, input: PlayerInput())
         for _ in 0..<45 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(smartActionHeld: true))
         }
-        XCTAssertEqual(engine.girders[0][4].digProgress, 0.0)
+        XCTAssertEqual(engine.girders[0][5].digProgress, 0.0)
 
         // Holding Smart Action beside an open hole with a trapped monster drops it immediately
         engine.setHoleForTesting(floor: 0, col: 6, progress: 1.0)

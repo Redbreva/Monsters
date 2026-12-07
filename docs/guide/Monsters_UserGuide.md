@@ -1,30 +1,30 @@
 ---
 title: Monsters
-subtitle: Space Panic Edition for macOS, version 2.1
+subtitle: Space Panic Edition for macOS, version 2.2
 cover: ../11_micro.png
-cover_alt: 8-Colour Micro mode
+cover_alt: BBC Micro mode
 palette: 37474F 5F7D8C ECEFF1
 ---
 A native macOS reworking of Acornsoft’s BBC Micro classic Monsters, the home-micro take on the Space Panic arcade game, built in Swift with AppKit, Metal, AVFoundation, GameController and CoreHaptics — zero external dependencies.
 
-You dig holes in the decks of an orbital mining station, wait for the monsters to fall in, then fill the holes to knock them down to the floor below. Play in the chunky 8-Colour Micro mode, or switch at any time to Modern HD or an Arcade CRT.
+You dig holes in the decks in front of your plasma spade across an orbital mining station, lure the monsters into the breach, then fill the holes to knock them down to the floor below. Play in authentic BBC Micro 8-bit mode, or switch at any time to Modern HD or an Arcade CRT.
 
 # Gallery
 
 | ![Title screen](../00_title.png) | ![Level 1 — Acorn Cyan Steel](../02_level1.png) | ![Level 2 — Emerald Foundry](../03_level2_emerald.png) |
 |---|---|---|
-| ![Level 4 — Amber Scaffolding](../04_level4_amber.png) | ![Level 3 — Crimson Reactor (CRT)](../10_crt.png) | ![8-Colour Micro](../11_micro.png) |
+| ![Level 4 — Amber Scaffolding](../04_level4_amber.png) | ![Level 3 — Crimson Reactor (CRT)](../10_crt.png) | ![BBC Micro](../11_micro.png) |
 
 # Visual & Audio Presentation
 
-Rebuilt around an HDR Metal pipeline (rgba16Float scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) and high-resolution procedural Core Graphics vector art:
-- **Illustrated Procedural Characters & Structures**: Articulated EVA Space Miner with curved gold-visor helmet, twin O2 pack, and plasma excavation spade (walk, climb, dig, fill), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** with patrolling, trapped, falling, and stunned poses), riveted Warren-truss steel decks with molten plasma-cut trap openings, hazard-striped floor 5 bedrock, and a riveted metallic **MONSTERS** marquee logo.
+Rebuilt around an HDR Metal pipeline (rgba16Float scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) pairing PS5-ready 3D CG character art with an authentic 1980 Space Panic / BBC Micro 8-bit sprite set:
+- **High-Resolution 3D CG Characters & Structures (Modern HD)**: Detailed 3D-rendered EVA Space Miner with gold-visor helmet, twin O2 pack, and amber/cyan plasma excavation spade (walk, climb, dig, fill), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** with patrolling, trapped, falling, and stunned poses), riveted Warren-truss steel decks with molten plasma-cut trap openings, hazard-striped floor 5 bedrock, and a riveted metallic **MONSTERS** marquee logo.
 - **Orbital Mining Station & Dynamic Lighting**: Procedural deep-space cosmos, twinkling starfield, ringed gas-giant planet, station hull ribs, skylight beams, reactor pit glow, and up to 6 dynamic point lights illuminating the backdrop from plasma cuts, suit headlamps, trapped monsters, and chain-crush explosions.
 - **Three Display Modes** (G key or Display menu):
-  - **Modern HD** — HDR bloom, subtle edge chromatic aberration, vignette, and fine film grain
-  - **Arcade CRT** — barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
-  - **8-Colour Micro** — 320×256 ordered Bayer dithering into the authentic 8-colour BBC Micro primary palette
-- **Real-Time 48 kHz Chip Synthesiser**: Band-limited polyBLEP square and LFSR-noise voices with hall reverb, original arcade title theme, frantic trapped-monster warble, digging/filling SFX, and cascading fall whistles.
+  - **Modern HD** — high-resolution 3D CG characters, HDR bloom, dynamic lighting, subtle edge chromatic aberration, vignette, and fine film grain
+  - **Arcade CRT** — authentic 1980 Space Panic / BBC Micro 8-bit pixel sprites with nearest-neighbor crispness, barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
+  - **BBC Micro** — authentic 1980 Space Panic / BBC Micro 8-bit pixel sprites on a jet-black arcade playfield with crisp nearest-neighbor scaling
+- **Real-Time 48 kHz Synthesiser**: Band-limited polyBLEP square, warm low-pass filtered triangle & sine voices, and LFSR-noise percussion with hall reverb, original octave-lower A-minor orbital synth theme, warm trapped-monster alert pulse, digging/filling SFX, and cascading fall whistles.
 
 # Classic Arcade Gameplay (MonstersCore)
 - **6-Floor Steel Girder & Ladder Arena** with 6 staggered sector layouts and cycling sector colour palettes.
@@ -59,7 +59,7 @@ open ~/Developer/Builds/Monsters/Monsters.app
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/`):
 
 ```
-./package_release.sh 2.1
+./package_release.sh 2.2
 ```
 
 ## Render Screenshots & Icon

@@ -26,6 +26,7 @@ final class InputManager {
     var mousePoint: CGPoint?
     var mouseLeft = false
     var mouseRight = false
+    var isInGameplay = false
     private var mouseClicked = false
     private var mouseSteerActive = false
 
@@ -85,8 +86,10 @@ final class InputManager {
 
     func mouseMoved(to p: CGPoint, delta: CGFloat) {
         mousePoint = p
-        if delta > 2 {
+        if isInGameplay && delta > 16 {
             mouseSteerActive = true
+            lastDevice = .mouse
+        } else if !isInGameplay && delta > 4 {
             lastDevice = .mouse
         }
     }
@@ -95,15 +98,19 @@ final class InputManager {
         if which == 0 { mouseLeft = down } else { mouseRight = down }
         if down {
             mouseClicked = true
-            mouseSteerActive = true
             lastDevice = .mouse
+            if isInGameplay {
+                mouseSteerActive = true
+            }
         }
     }
 
     func clearAll() {
         keys.removeAll()
+        pressedThisFrame.removeAll()
         mouseLeft = false
         mouseRight = false
+        mouseClicked = false
         mouseSteerActive = false
     }
 
@@ -131,7 +138,7 @@ final class InputManager {
 
     // MARK: - Sampling
 
-    func gameplay(playerLogicalPos: Vec2, viewToLogical: (CGPoint) -> Vec2?) -> MonstersCore.PlayerInput {
+    func gameplay(playerLogicalPos: Vec2, onLadder: Bool, viewToLogical: (CGPoint) -> Vec2?) -> MonstersCore.PlayerInput {
         var moveX = 0.0
         var moveY = 0.0
         var digHeld = false
@@ -152,8 +159,14 @@ final class InputManager {
         } else if mouseSteerActive, let mp = mousePoint, let target = viewToLogical(mp) {
             let dx = target.x - playerLogicalPos.x
             let dy = target.y - playerLogicalPos.y
-            if abs(dx) > 5.0 { moveX = max(-1.0, min(1.0, dx / 18.0)) }
-            if dy < -26.0 { moveY = -1.0 } else if dy > 26.0 { moveY = 1.0 }
+            let climbWindow: Double = onLadder ? 36.0 : 22.0
+            let wantVerticalClimb = abs(dx) < climbWindow && abs(dy) > 34.0
+            if wantVerticalClimb {
+                moveY = dy < 0 ? -1.0 : 1.0
+            }
+            if !onLadder || abs(dy) < 22.0 {
+                if abs(dx) > 6.0 { moveX = max(-1.0, min(1.0, dx / 18.0)) }
+            }
         }
 
         if isDown(K.j) || isDown(K.q) || isDown(K.one) { digHeld = true; lastDevice = .keyboard }
@@ -167,7 +180,7 @@ final class InputManager {
             var used = false
             let lx = Double(pad.leftThumbstick.xAxis.value)
             let ly = Double(pad.leftThumbstick.yAxis.value)
-            if abs(lx) > 0.20 || abs(ly) > 0.20 {
+            if abs(lx) > 0.25 || abs(ly) > 0.25 {
                 if abs(lx) > abs(ly) { moveX = lx > 0 ? 1.0 : -1.0 } else { moveY = ly > 0 ? -1.0 : 1.0 }
                 used = true
             }

@@ -1,11 +1,19 @@
 import AppKit
 import CoreGraphics
 import CoreText
+import ImageIO
 
-/// High-resolution procedural vector art for MONSTERS.
+/// High-resolution procedural vector art + embedded PS5-ready 3D CG character sprites for MONSTERS.
 /// Drawn in y-up design coordinates and packed cleanly into the 4K mip-mapped texture atlas.
 enum Art {
     typealias Add = (_ name: String, _ w: Int, _ h: Int, _ design: CGSize?, _ draw: @escaping (CGContext) -> Void) -> Void
+
+    static func cgImage(named key: String) -> CGImage? {
+        guard let b64 = SpriteBankData.pngBase64[key],
+              let data = Data(base64Encoded: b64) as CFData?,
+              let src = CGImageSourceCreateWithData(data, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(src, 0, nil)
+    }
 
     // MARK: - Core Graphics Helpers
 
@@ -124,27 +132,37 @@ enum Art {
             ctx.setFillColor(rgb(1, 1, 1)); ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
         }
 
-        // EVA Space Miner (Player)
-        add("heroIdle", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .idle) }
-        add("heroWalk0", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .walk0) }
-        add("heroWalk1", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .walk1) }
-        add("heroClimb0", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb0) }
-        add("heroClimb1", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb1) }
-        add("heroHit", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .hit) }
-        add("heroDig0", 240, 216, CGSize(width: 60, height: 54)) { ctx in drawHeroWork(ctx, fillMode: false, phase: 0) }
-        add("heroDig1", 240, 216, CGSize(width: 60, height: 54)) { ctx in drawHeroWork(ctx, fillMode: false, phase: 1) }
-        add("heroFill0", 240, 216, CGSize(width: 60, height: 54)) { ctx in drawHeroWork(ctx, fillMode: true, phase: 0) }
-        add("heroFill1", 240, 216, CGSize(width: 60, height: 54)) { ctx in drawHeroWork(ctx, fillMode: true, phase: 1) }
+        func addHiRes(_ name: String, _ w: Int, _ h: Int, fallbackDesign: CGSize, _ fallback: @escaping (CGContext) -> Void) {
+            if let img = cgImage(named: name) {
+                add(name, w, h, nil) { ctx in
+                    ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+                }
+            } else {
+                add(name, w, h, fallbackDesign, fallback)
+            }
+        }
+
+        // EVA Space Miner (Player - PS5 3D CG)
+        addHiRes("heroIdle", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .idle) }
+        addHiRes("heroWalk0", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .walk0) }
+        addHiRes("heroWalk1", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .walk1) }
+        addHiRes("heroClimb0", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb0) }
+        addHiRes("heroClimb1", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb1) }
+        addHiRes("heroHit", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .hit) }
+        addHiRes("heroDig0", 320, 288, fallbackDesign: CGSize(width: 60, height: 54)) { ctx in drawHeroWork(ctx, fillMode: false, phase: 0) }
+        addHiRes("heroDig1", 320, 288, fallbackDesign: CGSize(width: 60, height: 54)) { ctx in drawHeroWork(ctx, fillMode: false, phase: 1) }
+        addHiRes("heroFill0", 320, 288, fallbackDesign: CGSize(width: 60, height: 54)) { ctx in drawHeroWork(ctx, fillMode: true, phase: 0) }
+        addHiRes("heroFill1", 320, 288, fallbackDesign: CGSize(width: 60, height: 54)) { ctx in drawHeroWork(ctx, fillMode: true, phase: 1) }
         add("cutterGlow", 240, 216, CGSize(width: 60, height: 54), drawCutterGlow)
 
-        // Alien Monster Tiers (Red, Green Boss, Blue Super Boss)
+        // Alien Monster Tiers (Red, Green Boss, Blue Super Boss - PS5 3D CG)
         for kind in [MonsterArtKind.red, .green, .blue] {
             let tag = kind.tag
-            add("\(tag)0", 200, 184, CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .walk0) }
-            add("\(tag)1", 200, 184, CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .walk1) }
-            add("\(tag)Trapped", 200, 184, CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .trapped) }
-            add("\(tag)Fall", 200, 184, CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .fall) }
-            add("\(tag)Stun", 200, 184, CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .stun) }
+            addHiRes("\(tag)0", 240, 220, fallbackDesign: CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .walk0) }
+            addHiRes("\(tag)1", 240, 220, fallbackDesign: CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .walk1) }
+            addHiRes("\(tag)Trapped", 240, 220, fallbackDesign: CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .trapped) }
+            addHiRes("\(tag)Fall", 240, 220, fallbackDesign: CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .fall) }
+            addHiRes("\(tag)Stun", 240, 220, fallbackDesign: CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .stun) }
         }
         add("monsterEyeGlow", 200, 184, CGSize(width: 50, height: 46), drawMonsterEyeGlow)
         add("stunStars", 128, 64, CGSize(width: 40, height: 20), drawStunStars)
@@ -170,6 +188,9 @@ enum Art {
 
         // Logo
         add("logo", 1200, 280, CGSize(width: 1200, height: 280), drawLogo)
+
+        // 8-bit Retro / BBC Micro pixel-art sprites
+        RetroArt.register(add)
     }
 
     // MARK: - EVA Space Miner (Player)
@@ -671,14 +692,23 @@ enum Art {
         stroke(ctx, beam, rgb(0.03, 0.04, 0.06), 3.0)
         for i in 0..<9 { rivets(ctx, [(190 + CGFloat(i) * 102, 44)], r: 5.5) }
 
-        let font = CTFontCreateWithName("AvenirNextCondensed-Heavy" as CFString, 200, nil)
-        let attr = NSAttributedString(string: "MONSTERS", attributes: [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTKernAttributeName as String): 12
-        ])
-        let ctLine = CTLineCreateWithAttributedString(attr)
-        let w = CTLineGetTypographicBounds(ctLine, nil, nil, nil)
-        let origin = CGPoint(x: (1200 - CGFloat(w)) / 2 + 6, y: 78)
+        var fontSize: CGFloat = 178
+        var kern: CGFloat = 8
+        var ctLine: CTLine
+        var w: Double = 0
+        repeat {
+            let font = CTFontCreateWithName("AvenirNextCondensed-Heavy" as CFString, fontSize, nil)
+            let attr = NSAttributedString(string: "MONSTERS", attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): font,
+                NSAttributedString.Key(kCTKernAttributeName as String): kern
+            ])
+            ctLine = CTLineCreateWithAttributedString(attr)
+            w = CTLineGetTypographicBounds(ctLine, nil, nil, nil)
+            if w <= 1040 { break }
+            fontSize -= 6
+            kern = max(4, kern - 0.5)
+        } while fontSize > 110
+        let origin = CGPoint(x: (1200 - CGFloat(w)) / 2, y: 84)
 
         ctx.saveGState()
         ctx.textMatrix = .identity

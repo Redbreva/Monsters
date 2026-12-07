@@ -72,94 +72,101 @@ fragment float4 terrainFragment(FSOut in [[stage_in]],
     float t = u.params.x;
     float2 arena = u.level.xy;
     float2 normP = w / arena;
+    bool isRetro = u.params.y > 0.5;
+    float3 col;
 
-    // 1. Deep cosmos gradient + cosmic nebula cloud
-    float skyH = clamp(normP.y, 0.0, 1.0);
-    float neb = fbm(w * 0.0045 + float2(t * 0.01, -t * 0.005) + u.params.w);
-    float3 col = mix(u.skyBottom.rgb, u.skyTop.rgb, pow(skyH, 0.78));
-    col += u.planet.rgb * pow(neb, 1.6) * 0.24;
+    if (isRetro) {
+        // Pure jet-black 1982 BBC Micro / arcade playfield without distracting backdrop art.
+        col = float3(0.0);
+    } else {
+        // 1. Deep cosmos gradient + cosmic nebula cloud
+        float skyH = clamp(normP.y, 0.0, 1.0);
+        float neb = fbm(w * 0.0045 + float2(t * 0.01, -t * 0.005) + u.params.w);
+        col = mix(u.skyBottom.rgb, u.skyTop.rgb, pow(skyH, 0.78));
+        col += u.planet.rgb * pow(neb, 1.6) * 0.24;
 
-    // 2. Crisp starfield seen through orbital hull bay
-    float2 starCell = floor(w / 17.0);
-    float sh = hash21(starCell + 13.7);
-    if (sh < 0.024) {
-        float2 so = float2(hash21(starCell + 2.1), hash21(starCell + 6.9)) * 0.7 + 0.15;
-        float sd = length(fract(w / 17.0) - so);
-        float tw = 0.55 + 0.45 * sin(t * (2.2 + sh * 22.0) + sh * 35.0);
-        col += float3(0.85, 0.94, 1.0) * smoothstep(0.11, 0.0, sd) * tw * 0.85;
+        // 2. Crisp starfield seen through orbital hull bay
+        float2 starCell = floor(w / 17.0);
+        float sh = hash21(starCell + 13.7);
+        if (sh < 0.024) {
+            float2 so = float2(hash21(starCell + 2.1), hash21(starCell + 6.9)) * 0.7 + 0.15;
+            float sd = length(fract(w / 17.0) - so);
+            float tw = 0.55 + 0.45 * sin(t * (2.2 + sh * 22.0) + sh * 35.0);
+            col += float3(0.85, 0.94, 1.0) * smoothstep(0.11, 0.0, sd) * tw * 0.85;
+        }
+
+        // 3. Crescent ringed gas-giant planet anchored at upper-right outside the orbital deck
+        float2 pc = float2(525.0, 560.0);
+        float2 dp = w - pc;
+        float pr = 116.0;
+        float pd = length(dp);
+        // Ring plane tilted slightly
+        float ang = -0.34;
+        float ca = cos(ang), sa = sin(ang);
+        float2 rp = float2(dp.x * ca - dp.y * sa, dp.x * sa + dp.y * ca);
+        float ringDist = length(float2(rp.x, rp.y * 3.4));
+        bool inFrontRing = rp.y < 0.0;
+        if (ringDist > pr * 1.24 && ringDist < pr * 2.18 && (inFrontRing || pd > pr)) {
+            float band = sin((ringDist - pr * 1.24) * 0.25) * 0.5 + 0.5;
+            float ringMask = smoothstep(pr * 1.24, pr * 1.32, ringDist) * smoothstep(pr * 2.18, pr * 2.02, ringDist);
+            float shadow = smoothstep(-0.2, 0.5, dot(normalize(dp), float2(-0.6, 0.7)));
+            col = mix(col, u.planet.rgb * (0.35 + 0.45 * band) * (0.35 + 0.65 * shadow), ringMask * 0.52);
+        }
+        if (pd < pr) {
+            float3 n = float3(dp / pr, sqrt(max(0.0, 1.0 - dot(dp / pr, dp / pr))));
+            float sun = clamp(dot(n, normalize(float3(-0.65, 0.55, 0.52))), 0.0, 1.0);
+            float limb = pow(1.0 - n.z, 2.2);
+            float bands = fbm(float2(rp.y * 0.045, rp.x * 0.008));
+            float3 pCol = u.planet.rgb * (0.45 + 0.55 * bands) * (0.08 + 0.92 * pow(sun, 0.75));
+            pCol += u.edge.rgb * limb * sun * 0.45;
+            col = mix(col, pCol, smoothstep(pr, pr - 2.0, pd));
+        }
+
+        // 4. Orbital station interior stanchions, skylight shafts & lower reactor glow
+        float colSpacing = 144.0;
+        float sx = abs(fract(w.x / colSpacing + 0.5) - 0.5) * colSpacing;
+        if (sx < 11.0) {
+            float beam = smoothstep(11.0, 7.0, sx);
+            float flange = smoothstep(11.0, 8.5, sx) - smoothstep(7.5, 5.5, sx);
+            col = mix(col, u.rockA.rgb * 0.7, beam * 0.58);
+            col += u.rockB.rgb * flange * 0.16;
+        }
+
+        // Overhead skylight beams
+        for (int b = 0; b < 2; b++) {
+            float bx = b == 0 ? 185.0 : 510.0;
+            float2 rel = float2(w.x - bx + (768.0 - w.y) * 0.18, 768.0 - w.y);
+            float shaft = smoothstep(55.0 + rel.y * 0.08, 0.0, abs(rel.x)) * smoothstep(700.0, 60.0, rel.y);
+            col += u.edge.rgb * shaft * 0.10;
+        }
+
+        // Reactor heat pit glow below floor 5
+        float reactor = exp(-max(0.0, w.y) / 115.0) * (0.85 + 0.15 * sin(t * 4.5 + w.x * 0.03));
+        col += u.rockC.rgb * reactor * 0.34;
+
+        // Drifting welding sparks / dust specks
+        float2 sp = float2(w.x + sin(t * 0.6 + w.y * 0.02) * 12.0, w.y - t * 14.0) / 28.0;
+        float2 sc = floor(sp);
+        float eh = hash21(sc + 29.3);
+        if (eh < 0.015) {
+            float2 eo = float2(hash21(sc + 3.0), hash21(sc + 8.0)) * 0.8 + 0.1;
+            float ed = length(fract(sp) - eo);
+            float tw = 0.4 + 0.6 * sin(t * (2.5 + eh * 12.0) + eh * 20.0);
+            col += u.rockC.rgb * smoothstep(0.10, 0.0, ed) * tw * 1.25;
+        }
+
+        // 5. Dynamic point lights (Hero suit lamp, molten plasma cuts, trapped glows, crush explosions)
+        float3 lit = float3(0);
+        for (int i = 0; i < 6; i++) {
+            float4 lp = u.lightPos[i];
+            if (lp.w <= 0.0) { continue; }
+            float dist = length(lp.xy - w);
+            if (dist > lp.z) { continue; }
+            float att = 1.0 - dist / lp.z;
+            lit += u.lightCol[i].rgb * lp.w * att * att;
+        }
+        col += col * lit * 2.0 + lit * 0.05;
     }
-
-    // 3. Crescent ringed gas-giant planet anchored at upper-right outside the orbital deck
-    float2 pc = float2(525.0, 560.0);
-    float2 dp = w - pc;
-    float pr = 116.0;
-    float pd = length(dp);
-    // Ring plane tilted slightly
-    float ang = -0.34;
-    float ca = cos(ang), sa = sin(ang);
-    float2 rp = float2(dp.x * ca - dp.y * sa, dp.x * sa + dp.y * ca);
-    float ringDist = length(float2(rp.x, rp.y * 3.4));
-    bool inFrontRing = rp.y < 0.0;
-    if (ringDist > pr * 1.24 && ringDist < pr * 2.18 && (inFrontRing || pd > pr)) {
-        float band = sin((ringDist - pr * 1.24) * 0.25) * 0.5 + 0.5;
-        float ringMask = smoothstep(pr * 1.24, pr * 1.32, ringDist) * smoothstep(pr * 2.18, pr * 2.02, ringDist);
-        float shadow = smoothstep(-0.2, 0.5, dot(normalize(dp), float2(-0.6, 0.7)));
-        col = mix(col, u.planet.rgb * (0.35 + 0.45 * band) * (0.35 + 0.65 * shadow), ringMask * 0.52);
-    }
-    if (pd < pr) {
-        float3 n = float3(dp / pr, sqrt(max(0.0, 1.0 - dot(dp / pr, dp / pr))));
-        float sun = clamp(dot(n, normalize(float3(-0.65, 0.55, 0.52))), 0.0, 1.0);
-        float limb = pow(1.0 - n.z, 2.2);
-        float bands = fbm(float2(rp.y * 0.045, rp.x * 0.008));
-        float3 pCol = u.planet.rgb * (0.45 + 0.55 * bands) * (0.08 + 0.92 * pow(sun, 0.75));
-        pCol += u.edge.rgb * limb * sun * 0.45;
-        col = mix(col, pCol, smoothstep(pr, pr - 2.0, pd));
-    }
-
-    // 4. Orbital station interior stanchions, skylight shafts & lower reactor glow
-    float colSpacing = 144.0;
-    float sx = abs(fract(w.x / colSpacing + 0.5) - 0.5) * colSpacing;
-    if (sx < 11.0) {
-        float beam = smoothstep(11.0, 7.0, sx);
-        float flange = smoothstep(11.0, 8.5, sx) - smoothstep(7.5, 5.5, sx);
-        col = mix(col, u.rockA.rgb * 0.7, beam * 0.58);
-        col += u.rockB.rgb * flange * 0.16;
-    }
-
-    // Overhead skylight beams
-    for (int b = 0; b < 2; b++) {
-        float bx = b == 0 ? 185.0 : 510.0;
-        float2 rel = float2(w.x - bx + (768.0 - w.y) * 0.18, 768.0 - w.y);
-        float shaft = smoothstep(55.0 + rel.y * 0.08, 0.0, abs(rel.x)) * smoothstep(700.0, 60.0, rel.y);
-        col += u.edge.rgb * shaft * 0.10;
-    }
-
-    // Reactor heat pit glow below floor 5
-    float reactor = exp(-max(0.0, w.y) / 115.0) * (0.85 + 0.15 * sin(t * 4.5 + w.x * 0.03));
-    col += u.rockC.rgb * reactor * 0.34;
-
-    // Drifting welding sparks / dust specks
-    float2 sp = float2(w.x + sin(t * 0.6 + w.y * 0.02) * 12.0, w.y - t * 14.0) / 28.0;
-    float2 sc = floor(sp);
-    float eh = hash21(sc + 29.3);
-    if (eh < 0.015) {
-        float2 eo = float2(hash21(sc + 3.0), hash21(sc + 8.0)) * 0.8 + 0.1;
-        float ed = length(fract(sp) - eo);
-        float tw = 0.4 + 0.6 * sin(t * (2.5 + eh * 12.0) + eh * 20.0);
-        col += u.rockC.rgb * smoothstep(0.10, 0.0, ed) * tw * 1.25;
-    }
-
-    // 5. Dynamic point lights (Hero suit lamp, molten plasma cuts, trapped glows, crush explosions)
-    float3 lit = float3(0);
-    for (int i = 0; i < 6; i++) {
-        float4 lp = u.lightPos[i];
-        if (lp.w <= 0.0) { continue; }
-        float dist = length(lp.xy - w);
-        if (dist > lp.z) { continue; }
-        float att = 1.0 - dist / lp.z;
-        lit += u.lightCol[i].rgb * lp.w * att * att;
-    }
-    col += col * lit * 2.0 + lit * 0.05;
 
     // Low-oxygen perimeter alarm pulse
     float o2Warn = smoothstep(180.0, 0.0, min(w.x, arena.x - w.x)) * u.level.w * (0.5 + 0.5 * sin(t * 10.0));
@@ -289,10 +296,6 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
     }
 
     float2 suv = uv;
-    if (mode == 2) {
-        float2 grid = float2(320.0, 256.0);
-        suv = (floor(uv * grid) + 0.5) / grid;
-    }
 
     float3 col;
     if (mode == 0) {
@@ -304,18 +307,14 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
     } else {
         col = scene.sample(s, suv).rgb;
     }
-    float3 bl = bloom.sample(s, suv).rgb;
-    col += bl * u.a.y;
+    if (mode != 2) {
+        float3 bl = bloom.sample(s, suv).rgb;
+        col += bl * u.a.y;
+    }
     col += u.flash.rgb;
 
     if (mode == 2) {
-        col = aces(col * 1.2);
-        int2 pp = int2(floor(uv * float2(320.0, 256.0)));
-        const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
-        float th = (bayer[(pp.y & 3) * 4 + (pp.x & 3)] + 0.5) / 16.0;
-        float3 sat = clamp(col + (col - dot(col, float3(0.333))) * 0.6, 0.0, 1.0);
-        col = step(float3(0.5 + (th - 0.5) * 0.45), pow(sat, float3(0.8)));
-        col *= u.a.w;
+        col = aces(col * 1.05) * u.a.w;
         return float4(col, 1.0);
     }
 

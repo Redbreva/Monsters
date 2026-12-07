@@ -38,8 +38,9 @@ final class GameScene {
     private var accumulator = 0.0
     private let fixedStep = 1.0 / 120.0
 
-    // 720 x 768 playfield centered inside an 844-unit tall world with side HUD panels & crisp bottom margin.
+    // 720 x 768 playfield centered inside an 844-unit tall world with responsive sidebars that never clip or overlap the arena.
     private let viewWorldHeight: Float = 844
+    private let minWorldWidth: Float = 1220
     private let cam = SIMD2<Float>(Float(ArenaSpec.width / 2), Float(ArenaSpec.height / 2))
     private var viewPoints = CGSize(width: 1440, height: 900)
     private var pixelHeight: Float = 1800
@@ -52,6 +53,7 @@ final class GameScene {
     private var lastMouse: CGPoint?
     private var muted = false
     private var lastPhaseKey = ""
+    private var heroMovedXThisFrame = false
 
     init(renderer: Renderer, audio: AudioEngine, input: InputManager) {
         self.renderer = renderer
@@ -63,7 +65,12 @@ final class GameScene {
         audio.startSong(Song.title, loop: true)
     }
 
-    private var scale: Float { Float(viewPoints.height) / viewWorldHeight }
+    private var effectiveViewWorldHeight: Float {
+        let aspect = Float(max(1, viewPoints.width) / max(1, viewPoints.height))
+        return max(viewWorldHeight, minWorldWidth / max(0.2, aspect))
+    }
+
+    private var scale: Float { Float(viewPoints.height) / effectiveViewWorldHeight }
     private var arenaRect: CGRect {
         let s = CGFloat(scale)
         let left = viewPoints.width / 2 - CGFloat(ArenaSpec.width) / 2 * s
@@ -92,6 +99,7 @@ final class GameScene {
 
     func startGame() {
         engine.startNewGame()
+        input.clearAll()
         effects.reset()
         fade = 0
         overlay = .none
@@ -102,16 +110,19 @@ final class GameScene {
                         time: 0, duration: 2.0, tint: palette.hudAccent.tint)
         menuIndex = 0
         lastPhaseKey = ""
+        heroMovedXThisFrame = false
     }
 
     private func returnToTitle() {
         engine.returnToTitle()
+        input.clearAll()
         overlay = .none
         effects.reset()
         audio.trappedOn = false
         audio.startSong(Song.title, loop: true)
         menuIndex = 0
         fade = 0
+        heroMovedXThisFrame = false
     }
 
     func pauseIfPlaying() {
@@ -142,6 +153,7 @@ final class GameScene {
         self.pixelHeight = Float(pixelHeight)
         time += dt
         fade = min(1, fade + Float(dt) * 1.8)
+        input.isInGameplay = (!isTitle && !isEntry && overlay == .none)
 
         if input.wasPressed(InputManager.K.m) && !isEntry { toggleMute() }
         if input.wasPressed(InputManager.K.g) && !isEntry { cycleDisplayMode() }
@@ -233,6 +245,7 @@ final class GameScene {
         let items = pauseItems()
         if m.pause || m.back || input.consumeControllerPauseEdge() {
             engine.togglePause()
+            input.clearAll()
             overlay = .none
             return
         }
@@ -241,7 +254,7 @@ final class GameScene {
         if m.confirm {
             audio.menuSelect()
             switch menuIndex {
-            case 0: engine.togglePause(); overlay = .none
+            case 0: engine.togglePause(); input.clearAll(); overlay = .none
             case 1: cycleDisplayMode()
             case 2: toggleMute()
             default:
@@ -277,8 +290,10 @@ final class GameScene {
             pauseIfPlaying()
             return
         }
-        let pi = input.gameplay(playerLogicalPos: engine.player.pos, viewToLogical: viewPointToLogical)
+        let pi = input.gameplay(playerLogicalPos: engine.player.pos, onLadder: engine.player.onLadder, viewToLogical: viewPointToLogical)
+        let prevX = engine.player.pos.x
         stepEngine(dt, pi)
+        heroMovedXThisFrame = abs(engine.player.pos.x - prevX) > 0.01 && !engine.player.onLadder
         if engine.isPaused { return }
 
         audio.trappedOn = engine.hasTrappedMonster && engine.phase == .playing
@@ -399,7 +414,7 @@ final class GameScene {
     func buildFrame(_ frame: FrameData) {
         frame.reset()
         let aspect = Float(viewPoints.width / max(1, viewPoints.height))
-        let viewH = viewWorldHeight, viewW = viewH * aspect
+        let viewH = effectiveViewWorldHeight, viewW = viewH * aspect
         var shakeOff = SIMD2<Float>(0, 0)
         let shake = max(effects.shake, Float(engine.screenShake) * 0.6)
         if shake > 0 { shakeOff = SIMD2(effects.r(-1, 1), effects.r(-1, 1)) * shake * 0.6 }
@@ -429,7 +444,8 @@ final class GameScene {
         }
         frame.world = world.items
         frame.hud = hud.items
-        frame.composite.a = SIMD4(Float(displayMode.rawValue), displayMode == .crt ? 0.78 : 0.48, Float(time), fade)
+        let bloomAmt: Float = displayMode == .micro ? 0.0 : (displayMode == .crt ? 0.28 : 0.48)
+        frame.composite.a = SIMD4(Float(displayMode.rawValue), bloomAmt, Float(time), fade)
         frame.composite.flash = effects.screenFlash
     }
 
@@ -437,7 +453,8 @@ final class GameScene {
         let pal = palette
         var u = TerrainUniforms()
         u.cam = SIMD4(c.x, c.y, viewW, viewH)
-        u.params = SIMD4(Float(time), 0, viewH / max(1, pixelHeight), Float(engine.level) * 1.9)
+        let isRetro: Float = displayMode == .modern ? 0 : 1
+        u.params = SIMD4(Float(time), isRetro, viewH / max(1, pixelHeight), Float(engine.level) * 1.9)
         let danger: Float = (engine.isLowOxygen && !isTitle) ? 1 : 0
         u.level = SIMD4(Float(ArenaSpec.width), Float(ArenaSpec.height), Float(engine.level), danger)
 
@@ -484,8 +501,9 @@ final class GameScene {
     private func drawField(into b: inout SpriteBatch) {
         let pal = palette
         let t = Float(time)
+        let retro = displayMode != .modern
         let colW = Float(ArenaSpec.colWidth)
-        let girderTint = lerp(pal.girderMain.tint, pal.girderHighlight.tint, 0.25)
+        let girderTint = retro ? pal.girderMain.tint : lerp(pal.girderMain.tint, pal.girderHighlight.tint, 0.25)
 
         // 1. Girders (6 floors x 18 cols)
         for floor in 0..<ArenaSpec.floors {
@@ -497,23 +515,23 @@ final class GameScene {
                 let cx = Float(ArenaSpec.colCenterX(col))
                 let tile = engine.girders[floor][col]
                 if isBedrock {
-                    b.sprite("bedrockTile", x: cx, y: centerY, w: colW, h: 15)
+                    b.sprite(retro ? "retroBedrockTile" : "bedrockTile", x: cx, y: centerY, w: colW, h: 15)
                 } else if tile.isOpen {
-                    b.sprite("cutGlow", x: cx, y: centerY, w: colW, h: 20, color: glow(color(1, 0.56, 0.14), 0.85))
+                    b.sprite("cutGlow", x: cx, y: centerY, w: colW, h: 20, color: glow(color(1, 0.56, 0.14), retro ? 0.55 : 0.85))
                 } else if tile.digProgress > 0.04 {
                     let cutHalf = Float(tile.digProgress) * (colW * 0.5)
                     let remW = max(1, colW * 0.5 - cutHalf)
-                    b.sprite("girderCutL", x: cx - colW * 0.5 + remW * 0.5, y: centerY, w: remW, h: 15, color: girderTint)
-                    b.sprite("girderCutR", x: cx + colW * 0.5 - remW * 0.5, y: centerY, w: remW, h: 15, color: girderTint)
-                    b.sprite("cutGlow", x: cx, y: centerY, w: colW * 0.9, h: 22, color: glow(color(1, 0.65, 0.2), 1.0))
+                    b.sprite(retro ? "retroGirderCutL" : "girderCutL", x: cx - colW * 0.5 + remW * 0.5, y: centerY, w: remW, h: 15, color: girderTint)
+                    b.sprite(retro ? "retroGirderCutR" : "girderCutR", x: cx + colW * 0.5 - remW * 0.5, y: centerY, w: remW, h: 15, color: girderTint)
+                    b.sprite("cutGlow", x: cx, y: centerY, w: colW * 0.9, h: 22, color: glow(color(1, 0.65, 0.2), retro ? 0.6 : 1.0))
                 } else {
-                    b.sprite("girderTile", x: cx, y: centerY, w: colW, h: 15, color: girderTint)
+                    b.sprite(retro ? "retroGirderTile" : "girderTile", x: cx, y: centerY, w: colW, h: 15, color: girderTint)
                 }
             }
         }
 
         // 2. Metallic Ladders between floors
-        let ladTint = lerp(pal.ladderColor.tint, pal.ladderRung.tint, 0.3)
+        let ladTint = retro ? pal.ladderColor.tint : lerp(pal.ladderColor.tint, pal.ladderRung.tint, 0.3)
         for gap in 0..<(ArenaSpec.floors - 1) {
             let topY = Float(ArenaSpec.height - ArenaSpec.floorY(gap))
             let botY = Float(ArenaSpec.height - ArenaSpec.floorY(gap + 1))
@@ -523,7 +541,7 @@ final class GameScene {
                 var y = botY
                 while y < topY - 1 {
                     let h = min(segH, topY - y)
-                    b.sprite("ladderSeg", x: x, y: y + h * 0.5, w: 26, h: h, color: ladTint)
+                    b.sprite(retro ? "retroLadderSeg" : "ladderSeg", x: x, y: y + h * 0.5, w: 26, h: h, color: ladTint)
                     y += h
                 }
             }
@@ -532,40 +550,39 @@ final class GameScene {
         // 3. Alien Monsters (Red, Green Boss, Blue Super Boss)
         for m in engine.monsters {
             let tag: String
-            let eyeGlowCol: RGBA
+            let retroTag: String
             switch m.kind {
-            case .red: tag = "red"; eyeGlowCol = color(1, 0.82, 0.25)
-            case .green: tag = "green"; eyeGlowCol = color(1, 0.92, 0.35)
-            case .blue: tag = "blue"; eyeGlowCol = color(1, 0.3, 0.35)
+            case .red: tag = "red"; retroTag = "retroRed"
+            case .green: tag = "green"; retroTag = "retroGreen"
+            case .blue: tag = "blue"; retroTag = "retroBlue"
             }
             let mp = w(m.pos)
             let flip: Float = m.dirX < 0 ? -1 : 1
             let spriteName: String
-            var drawY = mp.y + 15.5
+            var drawY = mp.y + (retro ? 16.0 : 19.0)
             var drawX = mp.x
             var rot: Float = 0
 
             switch m.state {
             case .patrolling, .climbing:
-                let f = abs(Int(m.animPhase * 4)) % 2
-                spriteName = "\(tag)\(f)"
+                let f = abs(Int(m.animPhase * 0.6)) % 2
+                spriteName = retro ? "\(retroTag)\(f)" : "\(tag)\(f)"
             case let .trapped(_, _, rem):
-                spriteName = "\(tag)Trapped"
-                drawY = mp.y + 6.5
+                spriteName = retro ? "\(retroTag)Trapped" : "\(tag)Trapped"
+                drawY = mp.y + (retro ? 6.5 : 8.5)
                 drawX += sinf(t * (rem < 1.5 ? 45 : 22)) * (rem < 1.5 ? 2.5 : 1.2)
             case .falling:
-                spriteName = "\(tag)Fall"
+                spriteName = retro ? "\(retroTag)Fall" : "\(tag)Fall"
                 rot = sinf(t * 14) * 0.18
             case .stunned:
-                spriteName = "\(tag)Stun"
+                spriteName = retro ? "\(retroTag)Stun" : "\(tag)Stun"
             }
 
-            b.sprite(spriteName, x: drawX, y: drawY, w: 40 * flip, h: 37, rotation: rot)
-            if case .patrolling = m.state {
-                b.sprite("monsterEyeGlow", x: drawX, y: drawY, w: 40 * flip, h: 37, color: glow(eyeGlowCol, 0.75))
-            }
+            let mw: Float = retro ? 40 : 44
+            let mh: Float = retro ? 37 : 42
+            b.sprite(spriteName, x: drawX, y: drawY, w: mw * flip, h: mh, rotation: rot)
             if case .stunned = m.state {
-                b.sprite("stunStars", x: drawX, y: drawY + 24 + sinf(t * 8) * 2, w: 30, h: 15)
+                b.sprite(retro ? "retroStunStars" : "stunStars", x: drawX, y: drawY + 24 + sinf(t * 8) * 2, w: 30, h: 15)
             }
         }
 
@@ -575,30 +592,37 @@ final class GameScene {
             let blinkHidden = engine.player.invulnTimer > 0 && Int(engine.player.invulnTimer * 18) % 2 == 1
             if !blinkHidden {
                 let facing: Float = engine.player.facing < 0 ? -1 : 1
+                let standW: Float = retro ? 40 : 44
+                let standH: Float = retro ? 46 : 52
+                let standY: Float = hp.y + (retro ? 20 : 24)
+                let workW: Float = retro ? 50 : 58
+                let workShift: Float = retro ? 10 : 13
+
                 if case .playerHit = engine.phase {
-                    b.sprite("heroHit", x: hp.x, y: hp.y + 20, w: 42 * facing, h: 47)
+                    b.sprite(retro ? "retroHeroHit" : "heroHit", x: hp.x, y: standY, w: standW * facing, h: standH)
                 } else {
                     switch engine.player.action {
-                    case .digging:
-                        let f = Int(t * 12) % 2
-                        b.sprite("heroDig\(f)", x: hp.x + facing * 6, y: hp.y + 20, w: 50 * facing, h: 46)
-                        b.sprite("cutterGlow", x: hp.x + facing * 6, y: hp.y + 20, w: 50 * facing, h: 46,
-                                 color: glow(color(1, 0.65, 0.15), 1.35))
-                    case .filling:
-                        let f = Int(t * 12) % 2
-                        b.sprite("heroFill\(f)", x: hp.x + facing * 6, y: hp.y + 20, w: 50 * facing, h: 46)
-                        b.sprite("cutterGlow", x: hp.x + facing * 6, y: hp.y + 20, w: 50 * facing, h: 46,
-                                 color: glow(color(0.35, 0.92, 1.0), 1.35))
+                    case let .digging(floor, col):
+                        let f = Int(t * 8) % 2
+                        b.sprite(retro ? "retroHeroDig\(f)" : "heroDig\(f)", x: hp.x + facing * workShift, y: standY, w: workW * facing, h: standH)
+                        let cutX = Float(ArenaSpec.colCenterX(col))
+                        let cutY = Float(ArenaSpec.height - ArenaSpec.floorY(floor)) - 4
+                        b.sprite("dot", x: cutX, y: cutY, w: 28, h: 28, color: glow(color(1.0, 0.62, 0.12), retro ? 0.65 : 1.25))
+                    case let .filling(floor, col):
+                        let f = Int(t * 8) % 2
+                        b.sprite(retro ? "retroHeroFill\(f)" : "heroFill\(f)", x: hp.x + facing * workShift, y: standY, w: workW * facing, h: standH)
+                        let cutX = Float(ArenaSpec.colCenterX(col))
+                        let cutY = Float(ArenaSpec.height - ArenaSpec.floorY(floor)) - 4
+                        b.sprite("dot", x: cutX, y: cutY, w: 28, h: 28, color: glow(color(0.32, 0.94, 1.0), retro ? 0.65 : 1.25))
                     case .none:
                         if engine.player.onLadder {
-                            let cf = abs(Int(engine.player.animPhase * 3.5)) % 2
-                            b.sprite("heroClimb\(cf)", x: hp.x, y: hp.y + 20, w: 40, h: 46)
-                        } else if abs(Int(engine.player.animPhase * 100)) % 20 != 0 {
-                            let wf = abs(Int(engine.player.animPhase * 4)) % 2
-                            b.sprite(engine.player.animPhase == 0 ? "heroIdle" : "heroWalk\(wf)",
-                                     x: hp.x, y: hp.y + 20, w: 40 * facing, h: 46)
+                            let cf = abs(Int(engine.player.animPhase * 0.45)) % 2
+                            b.sprite(retro ? "retroHeroClimb\(cf)" : "heroClimb\(cf)", x: hp.x, y: standY, w: standW, h: standH)
+                        } else if heroMovedXThisFrame {
+                            let wf = abs(Int(engine.player.animPhase * 0.45)) % 2
+                            b.sprite(retro ? "retroHeroWalk\(wf)" : "heroWalk\(wf)", x: hp.x, y: standY, w: standW * facing, h: standH)
                         } else {
-                            b.sprite("heroIdle", x: hp.x, y: hp.y + 20, w: 40 * facing, h: 46)
+                            b.sprite(retro ? "retroHeroIdle" : "heroIdle", x: hp.x, y: standY, w: standW * facing, h: standH)
                         }
                     }
                 }
@@ -617,51 +641,56 @@ final class GameScene {
     // MARK: - HUD & Overlays
 
     private func drawHUD(into h: inout SpriteBatch, W: Float, H: Float) {
-        let s = max(0.65, min(1.6, H / 900))
+        let s = max(0.60, min(1.6, H / effectiveViewWorldHeight))
         let a = arenaRect
+        let sideW = max(1, Float(a.minX))
+        let sideS = min(s, (sideW - 14) / 225)
         let leftX = Float(a.minX) / 2, rightX = (Float(a.maxX) + W) / 2
         let pal = palette
+        let retro = displayMode != .modern
         let label = color(0.78, 0.82, 0.90)
         let bright = color(0.98, 0.98, 0.95)
 
-        h.text("SCORE", x: leftX, y: H - 76 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 3 * s)
-        h.glowText(String(format: "%06d", engine.score), x: leftX, y: H - 114 * s, size: 34 * s, style: .mono, color: bright, glowStrength: 0.35)
-        h.text("HIGH SCORE", x: leftX, y: H - 176 * s, size: 15 * s, style: .body, align: .center, color: pal.hudPrimary.tint, tracking: 3 * s)
-        h.glowText(String(format: "%06d", engine.highScore), x: leftX, y: H - 212 * s, size: 28 * s, style: .mono, color: bright * 0.88, glowStrength: 0.2)
+        h.text("SCORE", x: leftX, y: H - 76 * sideS, size: 15 * sideS, style: .body, align: .center, color: label, tracking: 3 * sideS)
+        h.glowText(String(format: "%06d", engine.score), x: leftX, y: H - 114 * sideS, size: 34 * sideS, style: .mono, color: bright, glowStrength: 0.35)
+        h.text("HIGH SCORE", x: leftX, y: H - 176 * sideS, size: 15 * sideS, style: .body, align: .center, color: pal.hudPrimary.tint, tracking: 3 * sideS)
+        h.glowText(String(format: "%06d", engine.highScore), x: leftX, y: H - 212 * sideS, size: 28 * sideS, style: .mono, color: bright * 0.88, glowStrength: 0.2)
 
         // Oxygen Gauge
         let o2Val = Int(max(0, ceil(engine.oxygen)))
         let lowO2 = engine.isLowOxygen
         let o2Col = lowO2 ? color(1, 0.24, 0.22) : color(0.32, 0.94, 1.0)
-        h.text("OXYGEN", x: leftX, y: H - 282 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 3 * s)
-        h.glowText("\(o2Val)", x: leftX, y: H - 322 * s, size: 36 * s, style: .display, color: o2Col, glowStrength: lowO2 ? 0.85 : 0.45)
-        let barW: Float = 170 * s
+        h.text("OXYGEN", x: leftX, y: H - 282 * sideS, size: 15 * sideS, style: .body, align: .center, color: label, tracking: 3 * sideS)
+        h.glowText("\(o2Val)", x: leftX, y: H - 322 * sideS, size: 36 * sideS, style: .display, color: o2Col, glowStrength: lowO2 ? 0.85 : 0.45)
+        let barW: Float = 170 * sideS
         let frac = Float(engine.oxygenRatio)
-        h.rect(x: leftX - barW / 2, y: H - 344 * s, w: barW, h: 6 * s, color: color(0.14, 0.18, 0.26))
-        h.rect(x: leftX - barW / 2, y: H - 344 * s, w: barW * frac, h: 6 * s, color: o2Col)
+        h.rect(x: leftX - barW / 2, y: H - 344 * sideS, w: barW, h: 6 * sideS, color: color(0.14, 0.18, 0.26))
+        h.rect(x: leftX - barW / 2, y: H - 344 * sideS, w: barW * frac, h: 6 * sideS, color: o2Col)
 
         // Right panel: Sector Level, Palette, Lives, Controls
-        h.text("SECTOR", x: rightX, y: H - 76 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 3 * s)
-        h.glowText("\(engine.level)", x: rightX, y: H - 122 * s, size: 42 * s, style: .display, color: pal.hudAccent.tint, glowStrength: 0.55)
-        h.text(pal.name.uppercased(), x: rightX, y: H - 152 * s, size: 13 * s, style: .body, align: .center, color: pal.girderHighlight.tint, tracking: 2 * s)
+        h.text("SECTOR", x: rightX, y: H - 76 * sideS, size: 15 * sideS, style: .body, align: .center, color: label, tracking: 3 * sideS)
+        h.glowText("\(engine.level)", x: rightX, y: H - 122 * sideS, size: 42 * sideS, style: .display, color: pal.hudAccent.tint, glowStrength: 0.55)
+        h.text(pal.name.uppercased(), x: rightX, y: H - 152 * sideS, size: 13 * sideS, style: .body, align: .center, color: pal.girderHighlight.tint, tracking: 2 * sideS)
 
-        h.text("MINERS", x: rightX, y: H - 214 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 3 * s)
+        h.text("MINERS", x: rightX, y: H - 214 * sideS, size: 15 * sideS, style: .body, align: .center, color: label, tracking: 3 * sideS)
         let n = min(engine.lives, 6)
+        let minerSpr = retro ? "retroHeroIdle" : "heroIdle"
         for i in 0..<n {
-            h.sprite("heroIdle", x: rightX + (Float(i) - Float(n - 1) / 2) * 32 * s, y: H - 250 * s, w: 28 * s, h: 32 * s)
+            h.sprite(minerSpr, x: rightX + (Float(i) - Float(n - 1) / 2) * 32 * sideS, y: H - 250 * sideS, w: 28 * sideS, h: 32 * sideS)
         }
 
-        h.text("HOSTILES", x: rightX, y: H - 318 * s, size: 14 * s, style: .body, align: .center, color: label, tracking: 2 * s)
-        h.glowText("\(engine.monsters.count)", x: rightX, y: H - 354 * s, size: 30 * s, style: .mono,
+        h.text("HOSTILES", x: rightX, y: H - 318 * sideS, size: 14 * sideS, style: .body, align: .center, color: label, tracking: 2 * sideS)
+        h.glowText("\(engine.monsters.count)", x: rightX, y: H - 354 * sideS, size: 30 * sideS, style: .mono,
                    color: color(1, 0.42, 0.38), glowStrength: 0.4)
 
-        drawControls(into: &h, x: rightX, y: 215 * s, s: s)
+        drawControls(into: &h, x: rightX, y: 215 * sideS, s: sideS)
         h.text("M mute   G \(displayMode.title.lowercased())   Esc pause", x: W / 2, y: 12 * s, size: 12 * s, style: .body,
                align: .center, color: color(0.60, 0.66, 0.74), tracking: 1 * s)
 
         if let bn = banner { drawBanner(bn, into: &h, W: W, H: H, s: s) }
         if case .gameOver = engine.phase {
-            h.glowText("GAME OVER", x: W / 2, y: H / 2, size: 64 * s, style: .display, color: pal.hudPrimary.tint, glowStrength: 0.85, tracking: 8 * s)
+            h.glowText("GAME OVER", x: W / 2, y: H / 2, size: min(64 * s, Float(a.width) * 0.13), style: .display,
+                       color: pal.hudPrimary.tint, glowStrength: 0.85, tracking: 8 * s)
         }
     }
 
@@ -705,49 +734,53 @@ final class GameScene {
     }
 
     private func drawTitle(into h: inout SpriteBatch, W: Float, H: Float) {
-        let s = max(0.65, min(1.6, H / 900))
+        let s = max(0.60, min(1.6, H / effectiveViewWorldHeight))
         let a = arenaRect
+        let sideW = max(1, Float(a.minX))
+        let sideS = min(s, (sideW - 14) / 235)
+        let menuS = min(s, Float(a.width) / 680)
         h.rect(x: Float(a.minX), y: Float(a.minY), w: Float(a.width), h: Float(a.height), color: RGBA(0, 0, 0, 0.44))
 
-        let logoW = min(W * 0.62, 860 * s), logoH = logoW * 280 / 1200
-        let ly = H * 0.79
+        let logoW = min(Float(a.width) * 0.88, 720 * s), logoH = logoW * 280 / 1200
+        let ly = Float(a.maxY) - Float(a.height) * 0.16
         h.sprite("dot", x: W / 2, y: ly, w: logoW * 1.35, h: logoH * 1.5, color: glow(color(0.25, 0.88, 1.0), 0.22))
         h.sprite("logo", x: W / 2, y: ly, w: logoW, h: logoH)
-        h.text("DIG THE TRAPS.  DROP THE HORDE.", x: W / 2, y: ly - logoH * 0.56, size: 16 * s, style: .body, align: .center,
-               color: color(0.76, 0.94, 1.0), tracking: 5.5 * s)
-        drawMenuItems(titleItems(), into: &h, W: W, topY: H * 0.50, s: s)
+        h.text("DIG THE TRAPS.  DROP THE HORDE.", x: W / 2, y: ly - logoH * 0.56, size: 16 * menuS, style: .body, align: .center,
+               color: color(0.76, 0.94, 1.0), tracking: 5.5 * menuS)
+        drawMenuItems(titleItems(), into: &h, W: W, topY: H * 0.50, s: menuS)
 
-        // Left side panel: Monster Tiers & Rules
+        // Left side panel: Monster Tiers & Rules (scaled strictly within sidebars)
         let leftX = Float(a.minX) / 2, rightX = (Float(a.maxX) + W) / 2
-        h.text("MONSTER TIERS", x: leftX, y: H * 0.73, size: 17 * s, style: .display, align: .center, color: color(0.45, 0.95, 1.0), tracking: 4 * s)
+        let retro = displayMode != .modern
+        h.text("MONSTER TIERS", x: leftX, y: H * 0.73, size: 17 * sideS, style: .display, align: .center, color: color(0.45, 0.95, 1.0), tracking: 4 * sideS)
         let rows: [(String, Float, String)] = [
-            ("red0", 34, "Red   1-Floor   100"),
-            ("green0", 36, "Green   2-Floor   400"),
-            ("blue0", 38, "Blue   3-Floor   900"),
+            (retro ? "retroRed0" : "red0", 36, "Red   1-Floor   100"),
+            (retro ? "retroGreen0" : "green0", 38, "Green   2-Floor   400"),
+            (retro ? "retroBlue0" : "blue0", 40, "Blue   3-Floor   900"),
             ("cutGlow", 32, "Crush Chain   +200")
         ]
         for (i, r) in rows.enumerated() {
-            let y = H * 0.73 - 56 * s - Float(i) * 56 * s
-            h.sprite(r.0, x: leftX - 96 * s, y: y + 7 * s, w: r.1 * s, h: r.1 * s)
-            h.text(r.2, x: leftX - 66 * s, y: y, size: 15.5 * s, style: .body, color: color(0.92, 0.95, 0.98))
+            let y = H * 0.73 - 56 * sideS - Float(i) * 56 * sideS
+            h.sprite(r.0, x: leftX - 96 * sideS, y: y + 7 * sideS, w: r.1 * sideS, h: r.1 * sideS)
+            h.text(r.2, x: leftX - 66 * sideS, y: y, size: 15.5 * sideS, style: .body, color: color(0.92, 0.95, 0.98))
         }
-        h.text("Dig floor traps beside monsters,", x: leftX, y: H * 0.73 - 310 * s, size: 13 * s, style: .body,
+        h.text("Dig floor traps beside monsters,", x: leftX, y: H * 0.73 - 310 * sideS, size: 13 * sideS, style: .body,
                align: .center, color: color(0.76, 0.82, 0.90))
-        h.text("then fill the breach to drop them!", x: leftX, y: H * 0.73 - 330 * s, size: 13 * s, style: .body,
+        h.text("then fill the breach to drop them!", x: leftX, y: H * 0.73 - 330 * sideS, size: 13 * sideS, style: .body,
                align: .center, color: color(0.76, 0.82, 0.90))
-        h.text("Extra Miner at \(MonstersScoring.firstExtraLifeScore) pts.", x: leftX, y: H * 0.73 - 360 * s, size: 13 * s, style: .body,
+        h.text("Extra Miner at \(MonstersScoring.firstExtraLifeScore) pts.", x: leftX, y: H * 0.73 - 360 * sideS, size: 13 * sideS, style: .body,
                align: .center, color: color(0.55, 0.95, 0.72))
 
         if Int(time / 8) % 2 == 1 {
-            h.text("HIGH SCORES", x: rightX, y: H * 0.73, size: 17 * s, style: .display, align: .center,
-                   color: color(1, 0.82, 0.35), tracking: 4 * s)
+            h.text("HIGH SCORES", x: rightX, y: H * 0.73, size: 17 * sideS, style: .display, align: .center,
+                   color: color(1, 0.82, 0.35), tracking: 4 * sideS)
             for (i, e) in engine.highScoreStore.entries.prefix(8).enumerated() {
-                let y = H * 0.73 - 38 * s - Float(i) * 27 * s
-                h.text("\(i + 1). \(e.initials)", x: rightX - 98 * s, y: y, size: 16 * s, style: .mono, color: color(0.88, 0.92, 0.96))
-                h.text("\(e.score)", x: rightX + 98 * s, y: y, size: 16 * s, style: .mono, align: .right, color: color(0.45, 0.95, 1.0))
+                let y = H * 0.73 - 38 * sideS - Float(i) * 27 * sideS
+                h.text("\(i + 1). \(e.initials)", x: rightX - 98 * sideS, y: y, size: 16 * sideS, style: .mono, color: color(0.88, 0.92, 0.96))
+                h.text("\(e.score)", x: rightX + 98 * sideS, y: y, size: 16 * sideS, style: .mono, align: .right, color: color(0.45, 0.95, 1.0))
             }
         } else {
-            drawControls(into: &h, x: rightX, y: H * 0.73, s: s)
+            drawControls(into: &h, x: rightX, y: H * 0.73, s: sideS)
         }
         h.text("M mute   G display   F full screen   Esc pause", x: W / 2, y: 12 * s, size: 13 * s, style: .body,
                align: .center, color: color(0.60, 0.66, 0.74), tracking: 1 * s)

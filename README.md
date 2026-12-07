@@ -1,4 +1,4 @@
-# Monsters (*Space Panic* Edition) — v2.1
+# Monsters (*Space Panic* Edition) — v2.2
 
 A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Monsters** (*Space Panic* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
@@ -8,15 +8,16 @@ A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic 
 |---|---|---|
 | ![Title screen](docs/00_title.png) | ![Level 1 — Acorn Cyan Steel](docs/02_level1.png) | ![Level 2 — Emerald Foundry](docs/03_level2_emerald.png) |
 
-| Level 4 — Amber Scaffolding | Level 3 — Crimson Reactor (CRT) | 8-Colour Micro |
+| Level 4 — Amber Scaffolding | Level 3 — Crimson Reactor (CRT) | BBC Micro |
 |---|---|---|
-| ![Level 4 — Amber Scaffolding](docs/04_level4_amber.png) | ![Level 3 — Crimson Reactor (CRT)](docs/10_crt.png) | ![8-Colour Micro](docs/11_micro.png) |
+| ![Level 4 — Amber Scaffolding](docs/04_level4_amber.png) | ![Level 3 — Crimson Reactor (CRT)](docs/10_crt.png) | ![BBC Micro](docs/11_micro.png) |
 
 ## Downloads
 
 | Release | What | Files |
 |---|---|---|
-| **v2.1** | Current version (this code) | `Monsters-v2.1-macOS-arm64.dmg`, `Monsters-v2.1-macOS-arm64.zip` |
+| **v2.2** | Current version (this code) | `Monsters-v2.2-macOS-arm64.dmg`, `Monsters-v2.2-macOS-arm64.zip` |
+| **v2.1** | Previous release | `Monsters-v2.1-macOS-arm64.dmg`, `Monsters-v2.1-macOS-arm64.zip` |
 | **v2.0** | Earlier release | `Monsters-v2.0-macOS-arm64.dmg`, `Monsters-v2.0-macOS-arm64.zip` |
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Monsters.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
@@ -25,15 +26,15 @@ Both are on the [Releases](../../releases) page. The app is ad hoc signed, not n
 
 ### Visual & Audio Presentation
 
-Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) and high-resolution procedural Core Graphics vector art:
+Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) pairing PS5-ready 3D CG character art with an authentic 1980 *Space Panic* / BBC Micro 8-bit sprite set:
 
-- **Illustrated Procedural Characters & Structures**: Articulated EVA Space Miner with curved gold-visor helmet, twin O2 pack, and plasma excavation spade (`walk`, `climb`, `dig`, `fill`), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** with patrolling, trapped, falling, and stunned poses), riveted Warren-truss steel decks with molten plasma-cut trap openings, hazard-striped floor 5 bedrock, and a riveted metallic **MONSTERS** marquee logo.
+- **High-Resolution 3D CG Characters & Structures (Modern HD)**: Detailed 3D-rendered EVA Space Miner with gold-visor helmet, twin O2 pack, and amber/cyan plasma excavation spade (`walk`, `climb`, `dig`, `fill`), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** with patrolling, trapped, falling, and stunned poses), riveted Warren-truss steel decks with molten plasma-cut trap openings, hazard-striped floor 5 bedrock, and a riveted metallic **MONSTERS** marquee logo.
 - **Orbital Mining Station & Dynamic Lighting**: Procedural deep-space cosmos, twinkling starfield, ringed gas-giant planet, station hull ribs, skylight beams, reactor pit glow, and up to 6 dynamic point lights illuminating the backdrop from plasma cuts, suit headlamps, trapped monsters, and chain-crush explosions.
 - **Three Display Modes** (`G` key or Display menu):
-  - **Modern HD** — HDR bloom, subtle edge chromatic aberration, vignette, and fine film grain
-  - **Arcade CRT** — barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
-  - **8-Colour Micro** — 320×256 ordered Bayer dithering into the authentic 8-colour BBC Micro primary palette
-- **Real-Time 48 kHz Chip Synthesiser**: Band-limited polyBLEP square and LFSR-noise voices with hall reverb, original arcade title theme, frantic trapped-monster warble, digging/filling SFX, and cascading fall whistles.
+  - **Modern HD** — high-resolution 3D CG characters, HDR bloom, dynamic lighting, subtle edge chromatic aberration, vignette, and fine film grain
+  - **Arcade CRT** — authentic 1980 *Space Panic* / BBC Micro 8-bit pixel sprites with nearest-neighbor crispness, barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
+  - **BBC Micro** — authentic 1980 *Space Panic* / BBC Micro 8-bit pixel sprites on a jet-black arcade playfield with crisp nearest-neighbor scaling
+- **Real-Time 48 kHz Synthesiser**: Band-limited polyBLEP square, warm low-pass filtered triangle & sine voices, and LFSR-noise percussion with hall reverb, original octave-lower A-minor orbital synth theme, warm trapped-monster alert pulse, digging/filling SFX, and cascading fall whistles.
 
 ### Classic Arcade Gameplay (`MonstersCore`)
 
@@ -54,7 +55,7 @@ Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussi
 
 ## User Guide
 
-The illustrated user guide, `Monsters_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
+The illustrated user guide, `Monsters_UserGuide.pdf`, is packed beside the app in the release downloads.
 
 It is built from `docs/guide/Monsters_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout). Edit the Markdown, not the PDF: the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
 
@@ -76,7 +77,7 @@ open ~/Developer/Builds/Monsters/Monsters.app
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/`):
 
 ```zsh
-./package_release.sh 2.1
+./package_release.sh 2.2
 ```
 
 ### Render Screenshots & Icon

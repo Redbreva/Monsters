@@ -2,12 +2,12 @@
 # Builds Monsters.app and packages it for a GitHub release:
 #   ~/Developer/Builds/Monsters/dist/Monsters-v<version>-macOS-arm64.dmg, .zip and SHA256SUMS-v<version>.txt
 # Both downloads hold the app and its PDF user guide, built here from docs/guide/.
-# Usage: ./package_release.sh 2.1
+# Usage: ./package_release.sh 2.2
 # Outside iCloud Drive (MONSTERS_BUILD_DIR to change it), as bundle_app.sh builds.
 set -euo pipefail
 
 cd "$(dirname "$0")"
-VERSION="${1:-2.1}"
+VERSION="${1:-2.2}"
 NAME="Monsters-v${VERSION}-macOS-arm64"
 BUILD_DIR="${MONSTERS_BUILD_DIR:-$HOME/Developer/Builds/Monsters}"
 DIST="$BUILD_DIR/dist"

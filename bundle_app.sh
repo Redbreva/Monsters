@@ -21,8 +21,8 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 APP_NAME="Monsters.app"
-VERSION="2.1.0"
-BUILD_NUM="3"
+VERSION="2.2.0"
+BUILD_NUM="4"
 
 WORK="$(mktemp -d)"
 APP="$WORK/$APP_NAME"
@@ -32,7 +32,7 @@ cp "$BIN_PATH" "$APP/Contents/MacOS/MonstersApp"
 chmod +x "$APP/Contents/MacOS/MonstersApp"
 
 mkdir -p assets
-if [[ ! -f "assets/AppIcon.png" ]]; then
+if [[ ! -f "assets/AppIcon.png" || "Sources/MonstersApp/IconRenderer.swift" -nt "assets/AppIcon.png" || "Sources/MonstersApp/Art.swift" -nt "assets/AppIcon.png" || "Sources/MonstersApp/SpriteBankData.swift" -nt "assets/AppIcon.png" ]]; then
     "$BIN_PATH" --icon "assets/AppIcon.png"
 fi
 

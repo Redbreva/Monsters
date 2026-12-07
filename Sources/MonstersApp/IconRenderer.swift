@@ -94,31 +94,51 @@ enum IconRenderer {
         Art.drawGirderCut(ctx, rightSide: true)
         ctx.restoreGState()
 
-        // Trapped Red Monster sunk in the middle trap breach
-        ctx.saveGState()
-        ctx.translateBy(x: 522, y: 432)
-        ctx.scaleBy(x: 3.6, y: 3.6)
-        ctx.translateBy(x: -25, y: -12)
-        Art.drawMonster(ctx, kind: .red, pose: .trapped)
-        ctx.restoreGState()
+        // Trapped Red Monster sunk in the middle trap breach (PS5 3D CG with procedural fallback)
+        if let redImg = Art.cgImage(named: "redTrapped") {
+            ctx.draw(redImg, in: CGRect(x: 422, y: 356, width: 200, height: 184))
+        } else {
+            ctx.saveGState()
+            ctx.translateBy(x: 522, y: 432)
+            ctx.scaleBy(x: 3.6, y: 3.6)
+            ctx.translateBy(x: -25, y: -12)
+            Art.drawMonster(ctx, kind: .red, pose: .trapped)
+            ctx.restoreGState()
+        }
 
-        // Green Brute Boss stalking upper deck
-        ctx.saveGState()
-        ctx.translateBy(x: 685, y: 745)
-        ctx.scaleBy(x: 3.8, y: 3.8)
-        ctx.translateBy(x: -25, y: -4)
-        Art.drawMonster(ctx, kind: .green, pose: .walk1)
-        ctx.restoreGState()
+        // Green Brute Boss stalking upper deck (PS5 3D CG with procedural fallback)
+        if let greenImg = Art.cgImage(named: "green1") {
+            ctx.saveGState()
+            ctx.translateBy(x: 815, y: 734)
+            ctx.scaleBy(x: -1, y: 1)
+            ctx.draw(greenImg, in: CGRect(x: 0, y: 0, width: 205, height: 188))
+            ctx.restoreGState()
+        } else {
+            ctx.saveGState()
+            ctx.translateBy(x: 685, y: 745)
+            ctx.scaleBy(x: 3.8, y: 3.8)
+            ctx.translateBy(x: -25, y: -4)
+            Art.drawMonster(ctx, kind: .green, pose: .walk1)
+            ctx.restoreGState()
+        }
 
         // EVA Space Miner cutting/filling from the right side of the middle trap (facing left)
         Art.radial(ctx, [Art.rgb(0.35, 0.90, 1.0, 0.40), Art.rgb(0.2, 0.6, 1.0, 0)],
                    center: CGPoint(x: 720, y: 560), radius: 130)
-        ctx.saveGState()
-        ctx.translateBy(x: 725, y: 472)
-        ctx.scaleBy(x: -4.2, y: 4.2)
-        ctx.translateBy(x: -24, y: -4)
-        Art.drawHeroWork(ctx, fillMode: false, phase: 1)
-        ctx.restoreGState()
+        if let heroImg = Art.cgImage(named: "heroDig1") {
+            ctx.saveGState()
+            ctx.translateBy(x: 825, y: 472)
+            ctx.scaleBy(x: -1, y: 1)
+            ctx.draw(heroImg, in: CGRect(x: 0, y: 0, width: 280, height: 252))
+            ctx.restoreGState()
+        } else {
+            ctx.saveGState()
+            ctx.translateBy(x: 725, y: 472)
+            ctx.scaleBy(x: -4.2, y: 4.2)
+            ctx.translateBy(x: -24, y: -4)
+            Art.drawHeroWork(ctx, fillMode: false, phase: 1)
+            ctx.restoreGState()
+        }
 
         ctx.restoreGState()
         Art.stroke(ctx, shape, Art.rgb(0.38, 0.92, 1.0, 0.30), 5)
