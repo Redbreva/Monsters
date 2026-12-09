@@ -3,7 +3,7 @@ import simd
 
 typealias RGBA = SIMD4<Float>
 
-/// sRGB colour helper -> linear, premultiplied.
+/// sRGB hex-ish colour helper → linear, premultiplied.
 func color(_ r: Float, _ g: Float, _ b: Float, _ a: Float = 1, intensity: Float = 1) -> RGBA {
     func lin(_ c: Float) -> Float { c <= 0.04045 ? c / 12.92 : powf((c + 0.055) / 1.055, 2.4) }
     return RGBA(lin(r) * intensity * a, lin(g) * intensity * a, lin(b) * intensity * a, a)
@@ -31,7 +31,7 @@ struct SpriteBatch {
         items.append(SpriteInstance(posSize: SIMD4(x, y, w, h), uv: r.uv, color: c, extra: SIMD4(rotation, 0, 0, 0)))
     }
 
-    /// Stretches a sprite between two points.
+    /// Stretches a sprite between two points (beams, cables, streaks).
     mutating func segment(_ name: String, from a: SIMD2<Float>, to b: SIMD2<Float>, thickness: Float, color c: RGBA) {
         let d = b - a
         let len = simd_length(d)
@@ -40,8 +40,13 @@ struct SpriteBatch {
         sprite(name, x: mid.x, y: mid.y, w: len, h: thickness, rotation: atan2f(d.y, d.x), color: c)
     }
 
+    /// A solid rectangle. It samples only the middle of the white sprite, so a large one keeps hard edges instead of
+    /// blending in the atlas texels around the sprite.
     mutating func rect(x: Float, y: Float, w: Float, h: Float, color c: RGBA) {
-        sprite("white", x: x + w / 2, y: y + h / 2, w: w, h: h, color: c)
+        let uv = atlas.rect("white").uv
+        let mid = SIMD2((uv.x + uv.z) / 2, (uv.y + uv.w) / 2)
+        items.append(SpriteInstance(posSize: SIMD4(x + w / 2, y + h / 2, w, h), uv: SIMD4(mid.x, mid.y, mid.x, mid.y), color: c,
+                                    extra: SIMD4(0, 0, 0, 0)))
     }
 
     func textWidth(_ s: String, size: Float, style: FontStyle = .body, tracking: Float = 0) -> Float {

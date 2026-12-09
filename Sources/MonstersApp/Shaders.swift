@@ -51,14 +51,14 @@ float fbm(float2 p) {
 struct TerrainU {
     float4 cam;        // xy centre, zw view size in world units
     float4 params;     // x time, y unused, z world units per pixel, w seed
-    float4 level;      // xy arena size (720, 768), z level index, w low-oxygen pulse (0..1)
+    float4 level;      // xy arena size (1123.7, 768), z level index, w low-oxygen pulse (0..1)
     float4 rockA;      // hull plating tint
     float4 rockB;      // girder / structural rib accent
     float4 rockC;      // reactor / ember tint
-    float4 edge;       // arena rail accent
+    float4 edge;       // accent (skylight shafts, planet limb)
     float4 skyTop;     // deep space zenith
     float4 skyBottom;  // horizon nebula glow
-    float4 cave;       // side panel colour
+    float4 cave;       // unused
     float4 planet;     // ringed gas-giant tint
     float4 lightPos[6];
     float4 lightCol[6];
@@ -96,7 +96,7 @@ fragment float4 terrainFragment(FSOut in [[stage_in]],
         }
 
         // 3. Crescent ringed gas-giant planet anchored at upper-right outside the orbital deck
-        float2 pc = float2(525.0, 560.0);
+        float2 pc = float2(arena.x * 0.73, 560.0);
         float2 dp = w - pc;
         float pr = 116.0;
         float pd = length(dp);
@@ -134,7 +134,7 @@ fragment float4 terrainFragment(FSOut in [[stage_in]],
 
         // Overhead skylight beams
         for (int b = 0; b < 2; b++) {
-            float bx = b == 0 ? 185.0 : 510.0;
+            float bx = arena.x * (b == 0 ? 0.26 : 0.71);
             float2 rel = float2(w.x - bx + (768.0 - w.y) * 0.18, 768.0 - w.y);
             float shaft = smoothstep(55.0 + rel.y * 0.08, 0.0, abs(rel.x)) * smoothstep(700.0, 60.0, rel.y);
             col += u.edge.rgb * shaft * 0.10;
@@ -172,16 +172,9 @@ fragment float4 terrainFragment(FSOut in [[stage_in]],
     float o2Warn = smoothstep(180.0, 0.0, min(w.x, arena.x - w.x)) * u.level.w * (0.5 + 0.5 * sin(t * 10.0));
     col += float3(0.85, 0.06, 0.08) * o2Warn * 0.22;
 
-    // 6. Side HUD hull panels + glowing frame rail
+    // Outside the play field the BBC screen is plain black.
     float outside = max(max(-w.x, w.x - arena.x), max(-w.y, w.y - arena.y));
-    if (outside > 0.0) {
-        float3 panel = u.cave.rgb * (0.78 + 0.22 * fbm(w * 0.018));
-        float2 g = fract(w / 36.0);
-        panel += u.edge.rgb * 0.038 * (step(g.x, 0.03) + step(g.y, 0.03));
-        col = mix(col * 0.25, panel, smoothstep(0.0, 6.0, outside));
-    }
-    float rail = exp(-abs(outside) / 1.3) * 0.8 + exp(-abs(outside) / 6.5) * 0.05;
-    col += u.edge.rgb * rail;
+    if (outside > 0.0) { col = float3(0.0); }
 
     return float4(col, 1.0);
 }
@@ -285,15 +278,7 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
                                   constant CompU& u [[buffer(0)]]) {
     int mode = int(u.a.x + 0.5);
     float2 uv = in.uv;
-    float2 res = u.res.xy;
     float t = u.a.z;
-
-    if (mode == 1) {
-        float2 cc = uv * 2.0 - 1.0;
-        cc *= 1.0 + dot(cc, cc) * float2(0.035, 0.05);
-        uv = cc * 0.5 + 0.5;
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return float4(0, 0, 0, 1); }
-    }
 
     float2 suv = uv;
 
@@ -320,18 +305,10 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
 
     col = aces(col * 1.05);
     float2 v = uv - 0.5;
-    col *= 1.0 - dot(v, v) * (mode == 1 ? 0.9 : 0.55);
+    col *= 1.0 - dot(v, v) * 0.55;
 
-    if (mode == 1) {
-        float line = sin(uv.y * res.y * 3.14159 / 3.0) * 0.5 + 0.5;
-        col *= 0.72 + 0.28 * line;
-        int m = int(floor(in.position.x)) % 3;
-        float3 mask = m == 0 ? float3(1.0, 0.82, 0.82) : (m == 1 ? float3(0.82, 1.0, 0.82) : float3(0.82, 0.82, 1.0));
-        col *= mask * 1.12;
-    } else {
-        float gr = hash21(in.position.xy + fract(t) * 91.0) - 0.5;
-        col += gr * 0.016;
-    }
+    float gr = hash21(in.position.xy + fract(t) * 91.0) - 0.5;
+    col += gr * 0.016;
     col *= u.a.w;
     return float4(col, 1.0);
 }

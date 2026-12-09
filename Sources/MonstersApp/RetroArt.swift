@@ -66,7 +66,10 @@ enum RetroArt {
             "...KYYK.KYY...",
             "...KKKK.KKKK..",
         ]
-        let hWalk0 = [
+        // Four-frame walk: contact (near leg forward), passing, contact (far leg forward), passing. The near leg is
+        // drawn in the bright colours and the far leg in the dark ones, so the legs visibly swap; the shovel swings
+        // against the legs and the body rises a row on the passing frames.
+        let walkBody = [
             ".....KKKK.....",
             "....KCCCCK....",
             "...KWWYYYYK...",
@@ -75,32 +78,36 @@ enum RetroArt {
             "..KKRRRRRRK...",
             ".KWWRRRRRRYK..",
             ".KWWRRRRRR.YY.",
-            ".KWWBBBBBB..Y.",
-            "..KKBBBBBB..Y.",
-            "....KBB.BBK.Y.",
-            "...KBB...BBKY.",
-            "..KYY.....KYY.",
-            ".KYYK.....KYY.",
-            ".KKKK......KK.",
-            "..............",
         ]
-        let hWalk1 = [
-            ".....KKKK.....",
-            "....KCCCCK....",
-            "...KWWYYYYK...",
-            "...KWWYYYYK...",
-            "....KKKKKK....",
-            "..KKRRRRRRK...",
-            ".KWWRRRRRRK...",
-            ".KWWRRRRRRY...",
-            ".KWWBBBBBBY...",
-            "..KKBBBBBBY...",
-            "....KBBBBKY...",
-            "....KBBK.KYY..",
-            "....KYY..KBBK.",
-            "...KYYK...KYY.",
-            "...KKKK...KKKK",
-            "..............",
+        let shovelBack = [".KWWBBBBBB.Y..", "..KKBBBBBB.Y.."]
+        let shovelMid = [".KWWBBBBBB..Y.", "..KKBBBBBB..Y."]
+        let shovelFwd = [".KWWBBBBBB..Y.", "..KKBBBBBB...Y"]
+        let contactNearFwd = [
+            "....KbbKBBK...",
+            "...KbbK.KBBK..",
+            "..KbbK...KBBK.",
+            ".KyyyK...KYYYK",
+            ".KKKKK...KKKKK",
+        ]
+        let passingFarLifted = [
+            "....KbbBBK....",
+            "....KbbBBK....",
+            "...KbbKBBK....",
+            "..KyyyKBBK....",
+            "..KKKKKYYYK...",
+            "......KKKKK...",
+        ]
+        func swapNearFar(_ rows: [String]) -> [String] {
+            rows.map { String($0.map { c -> Character in
+                switch c { case "B": return "b"; case "b": return "B"; case "Y": return "y"; case "y": return "Y"; default: return c }
+            }) }
+        }
+        let blankRow = String(repeating: ".", count: 14)
+        let hWalk = [
+            [blankRow] + walkBody + shovelBack + contactNearFwd,
+            walkBody + shovelMid + passingFarLifted,
+            [blankRow] + walkBody + shovelFwd + swapNearFar(contactNearFwd),
+            walkBody + shovelMid + swapNearFar(passingFarLifted),
         ]
         let hClimb0 = [
             ".....KKKK.....",
@@ -197,8 +204,9 @@ enum RetroArt {
         let hFill1 = hDig1.map { $0.replacingOccurrences(of: "O", with: "C") }
 
         add("retroHeroIdle", 56, 64, nil) { ctx in drawPixels(ctx, rows: hIdle, canvasW: 56, canvasH: 64) }
-        add("retroHeroWalk0", 56, 64, nil) { ctx in drawPixels(ctx, rows: hWalk0, canvasW: 56, canvasH: 64) }
-        add("retroHeroWalk1", 56, 64, nil) { ctx in drawPixels(ctx, rows: hWalk1, canvasW: 56, canvasH: 64) }
+        for (i, rows) in hWalk.enumerated() {
+            add("retroHeroWalk\(i)", 56, 64, nil) { ctx in drawPixels(ctx, rows: rows, canvasW: 56, canvasH: 64) }
+        }
         add("retroHeroClimb0", 56, 64, nil) { ctx in drawPixels(ctx, rows: hClimb0, canvasW: 56, canvasH: 64) }
         add("retroHeroClimb1", 56, 64, nil) { ctx in drawPixels(ctx, rows: hClimb1, canvasW: 56, canvasH: 64) }
         add("retroHeroHit", 56, 64, nil) { ctx in drawPixels(ctx, rows: hHit, canvasW: 56, canvasH: 64) }

@@ -1,14 +1,16 @@
 import Foundation
 
 public enum ArenaSpec {
-    public static let width: Double = 720.0
+    /// The field is landscape: it fills the 4:3 picture's width between the score band and the bottom band
+    /// (1024 x 700 picture points), so it is 768 units tall and 768 x 1024 / 700 wide.
     public static let height: Double = 768.0
+    public static let width: Double = height * 1024.0 / 700.0
     public static let floors: Int = 6           // 0 = top floor, 5 = bottom floor
-    public static let cols: Int = 18
-    public static let marginX: Double = 36.0
+    public static let cols: Int = 30
     public static let colWidth: Double = 36.0
-    public static let topFloorY: Double = 136.0
-    public static let floorSpacing: Double = 104.0
+    public static let marginX: Double = (width - Double(cols) * colWidth) / 2
+    public static let topFloorY: Double = 112.0
+    public static let floorSpacing: Double = 118.0
     public static let girderThickness: Double = 14.0
 
     public static var minX: Double { marginX + colWidth * 0.5 }
@@ -110,25 +112,6 @@ public struct ColorRGBA: Equatable, Sendable {
     public static let white = ColorRGBA(r: 1, g: 1, b: 1, a: 1)
 }
 
-public enum DisplayMode: Int, CaseIterable, Codable, Sendable {
-    case phosphorHD = 0
-    case arcadeCRT = 1
-    case pureCrisp = 2
-
-    public var title: String {
-        switch self {
-        case .phosphorHD: return "Modern HD"
-        case .arcadeCRT: return "Neo-Arcade CRT"
-        case .pureCrisp: return "Ultra Crisp"
-        }
-    }
-
-    public func next() -> DisplayMode {
-        let all = DisplayMode.allCases
-        return all[(rawValue + 1) % all.count]
-    }
-}
-
 public enum InputGlyphStyle: Int, Equatable, Sendable {
     case keyboardMouse = 0
     case playStation = 1
@@ -216,6 +199,8 @@ public enum GameSoundEvent: Equatable, Sendable {
     case digTick(x: Float)
     case holeOpened(x: Float)
     case fillTick(x: Float)
+    /// Dig, fill or smart action was pressed but there was nothing to dig or fill: a dull clunk.
+    case actionRefused(x: Float)
     case monsterTrapped(x: Float)
     case monsterFall(floors: Int, x: Float)
     case monsterKilled(points: Int, x: Float)

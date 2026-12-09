@@ -17,13 +17,18 @@ enum Snapshot {
         audio.masterMuted = true
         let input = InputManager()
         let scene = GameScene(renderer: renderer, audio: audio, input: input)
-        let points = CGSize(width: 1440, height: 900)
-        let px = (w: 1920, h: 1200)
-        scene.debugSetView(points, pixelHeight: CGFloat(px.h))
+        // The BBC frame at 2x: a 2048 x 1536 picture over the 128-pixel strip.
+        let points = FrameLayout.logical
+        let px = (w: 2048, h: 1664)
+        let layout = FrameLayout.fit(points)
+        scene.debugSetView(layout.picture.size, pixelHeight: layout.picture.height * 2)
+        scene.stripRect = layout.strip
+        scene.hostViewSize = points
         let frame = FrameData()
 
         func shoot(_ name: String) {
             scene.buildFrame(frame)
+            frame.picturePx = layout.picturePixels(viewSize: points, targetWidth: px.w, targetHeight: px.h)
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: renderer.outputFormat, width: px.w, height: px.h, mipmapped: false)
             d.usage = [.renderTarget, .shaderRead]
             d.storageMode = .shared
@@ -45,64 +50,77 @@ enum Snapshot {
             print("wrote \(url.path)")
         }
 
-        // Title + High Scores
-        scene.debugAdvanceTitle(3)
+        scene.debugAdvanceTitle(2.5)
         shoot("00_title")
-        scene.debugAdvanceTitle(8)
-        shoot("01_title_scores")
+        scene.pressKey(5)
+        shoot("07_high_scores")
+        scene.pressKey(6)
+        shoot("08_controls")
+        scene.pressKey(7)
+        shoot("09_scoring")
+        scene.displayMode = .micro
+        shoot("10_scoring_micro")
+        scene.pressKey(7)
+        shoot("10_title_micro")
+        scene.displayMode = .modern
 
         let e = scene.engine
 
         // Level 1 (Acorn Cyan Steel): active digging & trapped Red monster
         e.clearForTesting(level: 1)
-        e.setHoleForTesting(floor: 1, col: 7, progress: 1.0)
-        e.spawnTestMonster(kind: .red, floor: 1, col: 6, dirX: 1, speed: 90)
-        e.spawnTestMonster(kind: .red, floor: 0, col: 12, dirX: -1, speed: 70)
-        e.spawnTestMonster(kind: .red, floor: 3, col: 4, dirX: 1, speed: 70)
-        e.setPlayerForTesting(floor: 2, col: 10, facing: 1)
+        e.setHoleForTesting(floor: 1, col: 10, progress: 1.0)
+        e.setHoleForTesting(floor: 2, col: 22, progress: 0.5)
+        e.setHoleForTesting(floor: 3, col: 4, progress: 0.75)
+        e.setHoleForTesting(floor: 4, col: 20, progress: 0.25)
+        e.spawnTestMonster(kind: .red, floor: 1, col: 9, dirX: 1, speed: 90)
+        e.spawnTestMonster(kind: .red, floor: 0, col: 20, dirX: -1, speed: 70)
+        e.spawnTestMonster(kind: .red, floor: 3, col: 9, dirX: 1, speed: 70)
+        e.setPlayerForTesting(floor: 2, col: 23, facing: -1)
         scene.debugPump(input: PlayerInput(digHeld: true), seconds: 0.35)
         shoot("02_level1")
 
         // Level 2 (Emerald Foundry): Red + Green Boss + 2-floor aligned trap (diggable col 8)
         e.clearForTesting(level: 2)
-        e.setHoleForTesting(floor: 1, col: 8, progress: 1.0)
-        e.setHoleForTesting(floor: 2, col: 8, progress: 1.0)
-        e.spawnTestMonster(kind: .green, floor: 1, col: 7, dirX: 1, speed: 95)
-        e.spawnTestMonster(kind: .red, floor: 0, col: 14, dirX: -1, speed: 75)
-        e.spawnTestMonster(kind: .green, floor: 3, col: 10, dirX: 1, speed: 75)
-        e.setPlayerForTesting(floor: 1, col: 6, facing: 1)
+        e.setHoleForTesting(floor: 1, col: 12, progress: 1.0)
+        e.setHoleForTesting(floor: 2, col: 12, progress: 1.0)
+        e.setHoleForTesting(floor: 3, col: 25, progress: 0.5)
+        e.spawnTestMonster(kind: .green, floor: 1, col: 11, dirX: 1, speed: 95)
+        e.spawnTestMonster(kind: .red, floor: 0, col: 22, dirX: -1, speed: 75)
+        e.spawnTestMonster(kind: .green, floor: 3, col: 17, dirX: 1, speed: 75)
+        e.setPlayerForTesting(floor: 1, col: 7, facing: 1)
         scene.debugPump(input: PlayerInput(), seconds: 0.35)
         shoot("03_level2_emerald")
 
         // Level 4 (Amber Scaffolding): Red, Green & Blue Super Boss
         e.clearForTesting(level: 4)
-        e.setHoleForTesting(floor: 2, col: 11, progress: 1.0)
-        e.spawnTestMonster(kind: .blue, floor: 1, col: 6, dirX: 1, speed: 85)
-        e.spawnTestMonster(kind: .green, floor: 3, col: 14, dirX: -1, speed: 80)
-        e.spawnTestMonster(kind: .red, floor: 4, col: 5, dirX: 1, speed: 80)
-        e.setPlayerForTesting(floor: 2, col: 10, facing: 1)
+        e.setHoleForTesting(floor: 2, col: 15, progress: 1.0)
+        e.setHoleForTesting(floor: 1, col: 20, progress: 0.75)
+        e.spawnTestMonster(kind: .blue, floor: 1, col: 9, dirX: 1, speed: 85)
+        e.spawnTestMonster(kind: .green, floor: 3, col: 24, dirX: -1, speed: 80)
+        e.spawnTestMonster(kind: .red, floor: 4, col: 8, dirX: 1, speed: 80)
+        e.setPlayerForTesting(floor: 2, col: 14, facing: 1)
         scene.debugPump(input: PlayerInput(fillHeld: true), seconds: 0.25)
         shoot("04_level4_amber")
 
         // Level 3 (Crimson Reactor): monster cascade & display modes
         e.clearForTesting(level: 3)
-        e.setHoleForTesting(floor: 0, col: 8, progress: 1.0)
-        e.spawnTestMonster(kind: .green, floor: 0, col: 7, dirX: 1, speed: 90)
-        e.spawnTestMonster(kind: .red, floor: 2, col: 13, dirX: -1, speed: 80)
-        e.spawnTestMonster(kind: .blue, floor: 3, col: 4, dirX: 1, speed: 85)
-        e.setPlayerForTesting(floor: 0, col: 6, facing: 1)
+        e.setHoleForTesting(floor: 0, col: 11, progress: 1.0)
+        e.setHoleForTesting(floor: 2, col: 15, progress: 0.25)
+        e.spawnTestMonster(kind: .green, floor: 0, col: 10, dirX: 1, speed: 90)
+        e.spawnTestMonster(kind: .red, floor: 2, col: 20, dirX: -1, speed: 80)
+        e.spawnTestMonster(kind: .blue, floor: 3, col: 6, dirX: 1, speed: 85)
+        e.setPlayerForTesting(floor: 0, col: 8, facing: 1)
         scene.debugPump(input: PlayerInput(), seconds: 0.35)
         shoot("05_level3_crimson")
 
-        scene.displayMode = .crt
-        shoot("10_crt")
         scene.displayMode = .micro
         shoot("11_micro")
         scene.displayMode = .modern
-        scene.debugSetView(CGSize(width: 960, height: 900), pixelHeight: 1200)
-        shoot("13_narrow")
-        scene.debugSetView(points, pixelHeight: CGFloat(px.h))
         scene.debugPause()
         shoot("12_pause")
+        scene.debugResume()
+        e.addPointsForTesting(20_000)
+        scene.debugBeginInitials()
+        shoot("13_initials")
     }
 }

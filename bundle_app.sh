@@ -21,8 +21,8 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 APP_NAME="Monsters.app"
-VERSION="2.2.0"
-BUILD_NUM="4"
+VERSION="2.3.0"
+BUILD_NUM="5"
 
 WORK="$(mktemp -d)"
 APP="$WORK/$APP_NAME"

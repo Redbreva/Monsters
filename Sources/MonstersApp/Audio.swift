@@ -111,6 +111,11 @@ final class AudioEngine {
         play(Voice(active: true, wave: .square, dur: 0.065, f0: 240, f1: 140, vol: 0.13, curve: 1.4, duty: 0.5, pan: pan, lpCoef: 0.3))
     }
 
+    /// A dull clunk: the spade found nothing it could dig or fill.
+    func actionRefused(pan: Double) {
+        play(Voice(active: true, wave: .square, dur: 0.09, f0: 120, f1: 70, vol: 0.17, curve: 1.3, duty: 0.5, pan: pan, lpCoef: 0.12))
+    }
+
     func monsterTrapped(pan: Double) {
         play(Voice(active: true, wave: .square, dur: 0.16, f0: 560, f1: 320, vol: 0.16, curve: 1.2, duty: 0.25, pan: pan, lpCoef: 0.45))
     }

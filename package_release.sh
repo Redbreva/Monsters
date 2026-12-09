@@ -7,7 +7,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-VERSION="${1:-2.2}"
+VERSION="${1:-2.3}"
 NAME="Monsters-v${VERSION}-macOS-arm64"
 BUILD_DIR="${MONSTERS_BUILD_DIR:-$HOME/Developer/Builds/Monsters}"
 DIST="$BUILD_DIR/dist"

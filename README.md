@@ -1,57 +1,98 @@
-# Monsters (*Space Panic* Edition) — v2.2
+# Monsters (*Space Panic* Edition) — v2.3
 
 A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Monsters** (*Space Panic* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
+The game is played in a fixed 4:3 picture over a strip of twelve red BBC Micro function keys, in **Hi-Res** or as an 8-bit **BBC Micro** picture. Version **2.3** puts it in this BBC frame, on a wider, landscape play field with new ladder layouts, holes that get deeper with each shovelful, new Hi-Res art for the miner and the monsters, a new title page, a period BBC Micro title and a choice of keys or joystick on **F8**.
+
 ## Gallery
 
-| Title screen | Level 1 — Acorn Cyan Steel | Level 2 — Emerald Foundry |
-|---|---|---|
-| ![Title screen](docs/00_title.png) | ![Level 1 — Acorn Cyan Steel](docs/02_level1.png) | ![Level 2 — Emerald Foundry](docs/03_level2_emerald.png) |
-
-| Level 4 — Amber Scaffolding | Level 3 — Crimson Reactor (CRT) | BBC Micro |
-|---|---|---|
-| ![Level 4 — Amber Scaffolding](docs/04_level4_amber.png) | ![Level 3 — Crimson Reactor (CRT)](docs/10_crt.png) | ![BBC Micro](docs/11_micro.png) |
+| Title page | BBC Micro title page |
+|---|---|
+| ![Title page](docs/00_title.png) | ![BBC Micro title page](docs/10_title_micro.png) |
+| **Level 1 — Acorn Cyan Steel** | **Level 3 on the BBC Micro** |
+| ![Level 1 — Acorn Cyan Steel](docs/02_level1.png) | ![Level 3 on the BBC Micro](docs/11_micro.png) |
+| **Level 2 — Emerald Foundry** | **Level 3 — Crimson Reactor** |
+| ![Level 2 — Emerald Foundry](docs/03_level2_emerald.png) | ![Level 3 — Crimson Reactor](docs/05_level3_crimson.png) |
+| **Level 4 — Amber Scaffolding** | **High scores (F5)** |
+| ![Level 4 — Amber Scaffolding](docs/04_level4_amber.png) | ![High scores (F5)](docs/07_high_scores.png) |
+| **Controls (F6)** | **Scoring (F7)** |
+| ![Controls (F6)](docs/08_controls.png) | ![Scoring (F7)](docs/09_scoring.png) |
 
 ## Downloads
 
 | Release | What | Files |
 |---|---|---|
-| **v2.2** | Current version (this code) | `Monsters-v2.2-macOS-arm64.dmg`, `Monsters-v2.2-macOS-arm64.zip` |
-| **v2.1** | Previous release | `Monsters-v2.1-macOS-arm64.dmg`, `Monsters-v2.1-macOS-arm64.zip` |
+| **v2.3** | Current version (this code): the BBC frame and function-key strip | `Monsters-v2.3-macOS-arm64.dmg`, `Monsters-v2.3-macOS-arm64.zip` |
+| **v2.2** | Previous release | `Monsters-v2.2-macOS-arm64.dmg`, `Monsters-v2.2-macOS-arm64.zip` |
+| **v2.1** | Earlier release | `Monsters-v2.1-macOS-arm64.dmg`, `Monsters-v2.1-macOS-arm64.zip` |
 | **v2.0** | Earlier release | `Monsters-v2.0-macOS-arm64.dmg`, `Monsters-v2.0-macOS-arm64.zip` |
 
-Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Monsters.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
+All are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Monsters.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
+
+## What's New in v2.3
+
+- **The BBC frame**: a fixed 4:3 picture (1024 × 768) over a strip of twelve red BBC function keys. The window is 1024 × 832 and keeps its shape when resized, with black bars round it. The side panels, the grid and the in-game menus have gone.
+- **Score line**: SCORE, HIGH and LEVEL along the top of the picture; spare miners, the level's name, the monsters left and the oxygen gauge along the bottom.
+- **Function keys**: **F1** Play / Resume, **F2** Pause, **F3** Sound, **F4** Music, **F5** High scores, **F6** Controls, **F7** Scoring, **F8** Control, **F10** Full screen, **F11** Title, **F12** Hi-Res on/off. Keys that can't be used are dimmed; a key that is on is blue. Click them on the strip or press them on the keyboard.
+- **F8 chooses the control: KEYS or JOYSTICK**. Keyboard only to start with; the choice is remembered. Change it on the title page or when paused. A controller only plays when chosen (this game has no mouse control).
+- **The pointer always stays visible**, and a click never starts a game: Space, Return or F1 do.
+- **A new title page** (logo, PRESS SPACE OR F1 TO PLAY, the top three scores), **High scores**, **Controls** and **Scoring** pages on F5, F6 and F7, and a plain **PAUSED** screen.
+- **A period BBC Micro title**: in the BBC Micro picture the title page has a blocky MONSTERS built from 8 × 8 character cells in MODE 2 colours, with its text in the BBC font.
+- **A landscape play field** that fills the picture: 30 columns, with new ladder layouts on all six levels.
+- **Deeper digging**: holes are a fixed width and get deeper with each shovelful (4 stages); the first shovelful lands at once. A dull clunk tells you when you can't dig there; with a ladder in front of you, you dig behind you; the bottom floor is solid.
+- **New Hi-Res art** for the miner (standing, walking, digging, filling, climbing) and all three monsters (walking, trapped, tumbling as they fall), with a walk cycle driven by the distance moved. The BBC Micro miner has a 4-frame walk.
+- **Two pictures, not three**: the Arcade CRT mode has gone; F12 switches between Hi-Res and the BBC Micro picture.
+- **Fixed**: page backgrounds are solid (rectangles no longer fade at their edges), and the streaks behind the title logo have gone.
+- **Smaller screenshots** (1024 px wide) in this README and the user guide.
 
 ## Key Features
 
 ### Visual & Audio Presentation
 
-Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) pairing PS5-ready 3D CG character art with an authentic 1980 *Space Panic* / BBC Micro 8-bit sprite set:
+Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) pairing high-resolution character art with an authentic 1980 *Space Panic* / BBC Micro 8-bit sprite set:
 
-- **High-Resolution 3D CG Characters & Structures (Modern HD)**: Detailed 3D-rendered EVA Space Miner with gold-visor helmet, twin O2 pack, and amber/cyan plasma excavation spade (`walk`, `climb`, `dig`, `fill`), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** with patrolling, trapped, falling, and stunned poses), riveted Warren-truss steel decks with molten plasma-cut trap openings, hazard-striped floor 5 bedrock, and a riveted metallic **MONSTERS** marquee logo.
+- **The BBC Frame**: a fixed 4:3 picture over a strip of twelve red BBC function keys, letterboxed when the window is resized or full screen, with the score line along the top and the spare miners, level name, monsters left and oxygen along the bottom.
+- **High-Resolution Characters & Structures (Hi-Res)**: An EVA Space Miner with gold-visor helmet, twin O2 pack, and plasma excavation spade (`idle`, `walk`, `dig`, `fill`, `climb`, converted from sprite sheets by `tools/convert_sprite_sheets.py`), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** walking, trapped, and tumbling as they fall), riveted Warren-truss steel decks with molten plasma-cut holes that deepen with each shovelful, a hazard-striped solid bottom floor, and a metallic **MONSTERS** marquee logo.
 - **Orbital Mining Station & Dynamic Lighting**: Procedural deep-space cosmos, twinkling starfield, ringed gas-giant planet, station hull ribs, skylight beams, reactor pit glow, and up to 6 dynamic point lights illuminating the backdrop from plasma cuts, suit headlamps, trapped monsters, and chain-crush explosions.
-- **Three Display Modes** (`G` key or Display menu):
-  - **Modern HD** — high-resolution 3D CG characters, HDR bloom, dynamic lighting, subtle edge chromatic aberration, vignette, and fine film grain
-  - **Arcade CRT** — authentic 1980 *Space Panic* / BBC Micro 8-bit pixel sprites with nearest-neighbor crispness, barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
-  - **BBC Micro** — authentic 1980 *Space Panic* / BBC Micro 8-bit pixel sprites on a jet-black arcade playfield with crisp nearest-neighbor scaling
-- **Real-Time 48 kHz Synthesiser**: Band-limited polyBLEP square, warm low-pass filtered triangle & sine voices, and LFSR-noise percussion with hall reverb, original octave-lower A-minor orbital synth theme, warm trapped-monster alert pulse, digging/filling SFX, and cascading fall whistles.
+- **Two Pictures** (`F12`):
+  - **Hi-Res** — high-resolution characters, HDR bloom, dynamic lighting, subtle edge chromatic aberration, vignette, and fine film grain
+  - **BBC Micro** — authentic 1980 *Space Panic* / BBC Micro 8-bit pixel sprites (a 4-frame miner walk) on a jet-black playfield with crisp nearest-neighbour scaling, with a period block-letter title page in MODE 2 colours (`BBCTitle.swift`)
+- **Title Page & Pages**: logo, PRESS SPACE OR F1 TO PLAY and the top three scores, with **High scores** (F5), **Controls** (F6) and **Scoring** (F7) pages.
+- **Real-Time 48 kHz Synthesiser**: Band-limited polyBLEP square, warm low-pass filtered triangle & sine voices, and LFSR-noise percussion with hall reverb, original octave-lower A-minor orbital synth theme, warm trapped-monster alert pulse, digging/filling SFX, a dull clunk where you can't dig, and cascading fall whistles.
 
 ### Classic Arcade Gameplay (`MonstersCore`)
 
-- **6-Floor Steel Girder & Ladder Arena** with 6 staggered sector layouts and cycling sector colour palettes.
-- **Dig & Fill Trap Strategy**: Dig floor traps anywhere except ladder junctions and bedrock floor 5; lure monsters into the breach, then fill the hole to drop them!
+- **6-Floor Steel Girder & Ladder Arena**: a landscape field 30 columns wide with 6 staggered level layouts and cycling level colour palettes.
+- **Dig & Fill Trap Strategy**: Each shovelful takes a hole one stage deeper (4 stages; the first lands at once) and each fill puts it back a stage. With a ladder in front of you, you dig behind you; the bottom floor is solid. Lure monsters into the hole, then fill it to drop them!
 - **3 Monster Tiers & Multi-Floor Cascades**:
   - **Red Chomper**: 1-floor drop kills (`100 pts`).
   - **Green Brute Boss**: Survives 1-floor drop (stunned); requires **2-floor** aligned drop (`200 × floors`).
   - **Blue Apex Super Boss**: Survives 2-floor drop; requires **3-floor** aligned drop (`300 × floors`).
   - Falling monsters crush any monster directly below on impact (`+200 pts` chain bonus).
-- **Oxygen Timer & Bonus**: Remaining oxygen converts into bonus points on sector clear; Extra Miner at `5,000` pts and every `15,000` pts thereafter.
+- **Oxygen Timer & Bonus**: Remaining oxygen converts into bonus points on level clear; Extra Miner at `5,000` pts and every `15,000` pts thereafter.
+- **High Scores**: a top-8 table with 3-letter initials, the top three on the title page and the whole table on F5.
 
 ## Controls
 
-- **Keyboard**: `Arrows` / `WASD` walk & climb, `Space` / `Return` Smart Dig/Fill, `J` / `Q` / `1` Dig, `K` / `E` / `2` Fill, `P` / `Esc` pause, `G` cycle display mode, `M` mute, `F` fullscreen.
-- **Mouse / Trackpad**: Cursor guides Hero horizontally and climbs nearby ladders; Left-click (hold) = Smart Dig/Fill, Right-click (hold) = Fill.
-- **PS5 DualSense / DualShock 4 / Xbox Controller**: Stick or D-pad walk & climb, `Cross`/`A` Smart Dig/Fill, `Square`/`X`/`L1`/`L2` Dig, `Circle`/`B`/`R1`/`R2` Fill, `Options`/`Menu` pause, plus `CoreHaptics` rumble and DualSense lightbar status feedback.
+The game starts with the keyboard only. **F8** (on the title page or when paused) chooses **KEYS** or **JOYSTICK**; the choice is remembered between runs, and the controller only plays when chosen. The keyboard always works.
+
+- **Keyboard**: `Arrows` / `WASD` walk & climb, `Space` / `Return` Smart Dig/Fill, `J` / `Q` / `1` Dig, `K` / `E` / `2` Fill, `F2` / `P` / `Esc` pause.
+- **PS5 DualSense / DualShock 4 / Xbox Controller** (F8 JOYSTICK): Stick or D-pad walk & climb, `Cross`/`A` Smart Dig/Fill, `Square`/`X`/`L1`/`L2` Dig, `Circle`/`B`/`R1`/`R2` Fill, `Options`/`Menu` pause, plus `CoreHaptics` rumble and DualSense lightbar status feedback.
+
+Space, Return or F1 start a game; a click never does.
+
+### Function Keys
+
+Press a function key on the keyboard, or click it on the strip. Keys that can't be used are dimmed; a key that is on is blue.
+
+| Key | What | Key | What |
+|---|---|---|---|
+| `F1` | Play (Resume when paused) | `F7` | Scoring page (title page) |
+| `F2` | Pause | `F8` | Control: KEYS / JOYSTICK (title page or paused) |
+| `F3` | Sound on/off (also `M`) | `F9` | Not used |
+| `F4` | Music on/off | `F10` | Full screen (also `F` or `⌃⌘F`) |
+| `F5` | High scores page (title page) | `F11` | Back to the title page |
+| `F6` | Controls page (title page) | `F12` | Hi-Res on/off (off is the BBC Micro picture; also `G`) |
 
 ## User Guide
 
@@ -77,13 +118,13 @@ open ~/Developer/Builds/Monsters/Monsters.app
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/`):
 
 ```zsh
-./package_release.sh 2.2
+./package_release.sh 2.3
 ```
 
 ### Render Screenshots & Icon
 
 ```zsh
-~/Developer/Builds/Monsters/.build/release/MonstersApp --snapshot ~/Developer/Builds/Monsters/snapshots
+~/Developer/Builds/Monsters/.build/release/MonstersApp --snapshot ~/Developer/Builds/Monsters/snapshots -controlMode keys
 ~/Developer/Builds/Monsters/.build/release/MonstersApp --icon assets/AppIcon.png
 ```
 
@@ -92,8 +133,9 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/
 | Path | What |
 |---|---|
 | `Sources/MonstersCore/` | The game: engine (`GameEngine.swift`), entities, the floor layouts (`LevelLayouts.swift`), high scores |
-| `Sources/MonstersApp/` | The Mac app: Metal renderer and shaders (`Renderer.swift`, `Shaders.swift`), art and sprite atlas, screens and effects, audio, input, app icon and `--snapshot` |
+| `Sources/MonstersApp/` | The Mac app: Metal renderer and shaders (`Renderer.swift`, `Shaders.swift`), the BBC frame and function-key strip (`BBCFrame.swift`), the BBC Micro title (`BBCTitle.swift`), art and sprite atlas, screens and effects, audio, input, app icon and `--snapshot` |
 | `Tests/MonstersCoreTests/` | The tests |
 | `assets/` | The app icon |
 | `docs/` | The gallery pictures, and `guide/` (the user guide's source) |
+| `tools/` | `convert_sprite_sheets.py` (Pillow): turns green-screen sprite sheets into the Hi-Res sprites |
 | `bundle_app.sh`, `run_tests.sh`, `package_release.sh` | Build the app, run the tests, make the release downloads |

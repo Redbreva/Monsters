@@ -15,8 +15,8 @@ final class GameEngineTests: XCTestCase {
 
         let engine = GameEngine(highScoreStore: store)
         engine.clearForTesting(level: 1)
-        // Layout 1 ladders[0] has col 2; col 4 on floor 0 is diggable
-        XCTAssertFalse(engine.canDig(floor: 0, col: 2))
+        // Layout 1 ladders[0] has col 3; col 4 on floor 0 is diggable
+        XCTAssertFalse(engine.canDig(floor: 0, col: 3))
         XCTAssertTrue(engine.canDig(floor: 0, col: 4))
         // Bottom bedrock floor 5 cannot be dug
         XCTAssertFalse(engine.canDig(floor: 5, col: 4))
@@ -25,7 +25,7 @@ final class GameEngineTests: XCTestCase {
         engine.spawnTestMonster(kind: .red, floor: 3, col: 10, dirX: 1, speed: 0)
         engine.setPlayerForTesting(floor: 0, col: 4, facing: 1)
 
-        // Dig until open (~0.6s)
+        // Dig until open (four shovelfuls, ~0.55s)
         for _ in 0..<45 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(digHeld: true))
         }
@@ -37,6 +37,103 @@ final class GameEngineTests: XCTestCase {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(fillHeld: true))
         }
         XCTAssertEqual(engine.girders[0][5].digProgress, 0.0)
+    }
+
+    func testHoleDeepensOneStagePerShovelfulAtFixedWidthAndFillingReversesIt() {
+        let (store, dir) = makeTempStore()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let engine = GameEngine(highScoreStore: store)
+        engine.clearForTesting(level: 1)
+        engine.spawnTestMonster(kind: .red, floor: 3, col: 10, dirX: 1, speed: 0)
+        engine.setPlayerForTesting(floor: 0, col: 6, facing: 1)
+
+        // The first shovelful lands on the first frame of the dig.
+        engine.update(dt: 1.0 / 60.0, input: PlayerInput(digHeld: true))
+        XCTAssertEqual(engine.girders[0][7].depth, 1)
+        XCTAssertTrue(engine.drainSoundEvents().contains(.digTick(x: Float((ArenaSpec.colCenterX(7) / ArenaSpec.width) * 2.0 - 1.0))))
+
+        // Then each shovelful (one per digStrokeTime) takes it a stage deeper; neighbouring tiles are never touched.
+        var depths: [Int] = [1]
+        for _ in 1..<GirderTile.depthStages {
+            let frames = Int((GameEngine.digStrokeTime * 60).rounded(.up))
+            for _ in 0..<frames { engine.update(dt: 1.0 / 60.0, input: PlayerInput(digHeld: true)) }
+            depths.append(engine.girders[0][7].depth)
+            XCTAssertEqual(engine.girders[0][6].digProgress, 0.0)
+            XCTAssertEqual(engine.girders[0][8].digProgress, 0.0)
+        }
+        XCTAssertEqual(depths, Array(1...GirderTile.depthStages))
+        XCTAssertTrue(engine.girders[0][7].isOpen)
+
+        // A part-dug hole is not deep enough to trap a monster.
+        engine.setHoleForTesting(floor: 0, col: 12, progress: 0.75)
+        let redId = engine.spawnTestMonster(kind: .red, floor: 0, col: 11, dirX: 1, speed: 120.0)
+        for _ in 0..<30 { engine.update(dt: 1.0 / 60.0) }
+        if let m = engine.monsters.first(where: { $0.id == redId }), case .trapped = m.state {
+            XCTFail("A monster fell into a hole that was only three-quarters dug")
+        }
+
+        // Filling takes it back up a stage per shovelful, the first one at once.
+        engine.setPlayerForTesting(floor: 0, col: 6, facing: 1)
+        engine.update(dt: 1.0 / 60.0, input: PlayerInput(fillHeld: true))
+        XCTAssertEqual(engine.girders[0][7].depth, GirderTile.depthStages - 1)
+        XCTAssertFalse(engine.girders[0][7].isOpen)
+        let fillFrames = Int((GameEngine.fillStrokeTime * 60).rounded(.up))
+        for _ in 0..<fillFrames { engine.update(dt: 1.0 / 60.0, input: PlayerInput(fillHeld: true)) }
+        XCTAssertEqual(engine.girders[0][7].depth, GirderTile.depthStages - 2)
+    }
+
+    func testDigFallsBackToTheOtherSideWhenTheTileInFrontIsALadderJunction() {
+        let (store, dir) = makeTempStore()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let engine = GameEngine(highScoreStore: store)
+        engine.clearForTesting(level: 1)
+        engine.spawnTestMonster(kind: .red, floor: 3, col: 10, dirX: 1, speed: 0)
+        // Layout 1: col 13 on floor 0 is the top of a ladder. Facing it from col 12 digs col 11 instead.
+        XCTAssertFalse(engine.canDig(floor: 0, col: 13))
+        engine.setPlayerForTesting(floor: 0, col: 12, facing: 1)
+        engine.update(dt: 1.0 / 60.0, input: PlayerInput(digHeld: true))
+        XCTAssertEqual(engine.girders[0][11].depth, 1)
+        XCTAssertEqual(engine.girders[0][13].digProgress, 0.0)
+        XCTAssertEqual(engine.player.facing, -1)
+    }
+
+    func testPressingDigWithNothingToDigPlaysARefusalClunkOncePerPress() {
+        let (store, dir) = makeTempStore()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let engine = GameEngine(highScoreStore: store)
+        engine.clearForTesting(level: 1)
+        engine.spawnTestMonster(kind: .red, floor: 0, col: 1, dirX: 1, speed: 0)
+        // The bottom floor is solid.
+        engine.setPlayerForTesting(floor: 5, col: 10, facing: 1)
+        _ = engine.drainSoundEvents()
+        engine.update(dt: 1.0 / 60.0, input: PlayerInput(digHeld: true))
+        XCTAssertTrue(engine.drainSoundEvents().contains(where: { if case .actionRefused = $0 { return true }; return false }))
+        XCTAssertFalse(engine.sparks.isEmpty)
+        // Holding the key does not repeat the clunk; a fresh press of fill or smart action does.
+        engine.update(dt: 1.0 / 60.0, input: PlayerInput(digHeld: true))
+        XCTAssertFalse(engine.drainSoundEvents().contains(where: { if case .actionRefused = $0 { return true }; return false }))
+        engine.update(dt: 1.0 / 60.0, input: PlayerInput())
+        engine.update(dt: 1.0 / 60.0, input: PlayerInput(smartActionHeld: true))
+        XCTAssertTrue(engine.drainSoundEvents().contains(where: { if case .actionRefused = $0 { return true }; return false }))
+        XCTAssertEqual(engine.girders[5][11].digProgress, 0.0)
+    }
+
+    func testEveryLayoutReachesEveryFloorOnTheWideField() {
+        for (i, template) in LevelConfig.ladderTemplates.enumerated() {
+            XCTAssertEqual(template.count, ArenaSpec.floors - 1, "layout \(i + 1)")
+            for gap in template {
+                XCTAssertGreaterThanOrEqual(gap.count, 2, "layout \(i + 1)")
+                XCTAssertTrue(gap.allSatisfy { (0..<ArenaSpec.cols).contains($0) }, "layout \(i + 1)")
+                let sorted = gap.sorted()
+                XCTAssertTrue(zip(sorted, sorted.dropFirst()).allSatisfy { $1 - $0 >= 3 }, "layout \(i + 1)")
+            }
+        }
+        // The field is landscape and the girders span it.
+        XCTAssertGreaterThan(ArenaSpec.width, ArenaSpec.height)
+        XCTAssertGreaterThanOrEqual(ArenaSpec.marginX, 0)
     }
 
     func testDiggingOpensTileInFrontOfShovelNotUnderFeet() {

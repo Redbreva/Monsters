@@ -60,7 +60,10 @@ public final class GameEngine {
 
     private var nextMonsterId: Int = 1
     private var stepSoundTimer: Double = 0
-    private var digSoundTimer: Double = 0
+    /// Time spent on the current shovelful (digging or filling one stage), and the tile it is for.
+    private var shovelClock: Double = 0
+    private var previousAction: PlayerAction = .none
+    private var actionHeldLastFrame = false
     private var lowOxygenBeepTimer: Double = 0
     private var oxygenTickCount: Int = 0
     private var smartActionLatch: SmartActionLatch = .none
@@ -86,7 +89,7 @@ public final class GameEngine {
         self.highScoreStore = highScoreStore
         self.highScore = highScoreStore.topScore
         self.girders = Array(repeating: Array(repeating: GirderTile(), count: ArenaSpec.cols), count: ArenaSpec.floors)
-        self.player = Player(pos: Vec2(ArenaSpec.colCenterX(8), ArenaSpec.floorY(5)), floor: 5)
+        self.player = Player(pos: Vec2(ArenaSpec.colCenterX(ArenaSpec.cols / 2), ArenaSpec.floorY(5)), floor: 5)
         setupLevel(1, enterPlaying: false)
     }
 
@@ -121,6 +124,16 @@ public final class GameEngine {
         setupLevel(1, enterPlaying: false)
         phase = .title
     }
+
+    /// Ends the game early for the high-score table (F11 on a score that makes it): straight to the initials.
+    public func beginHighScoreEntry() {
+        isPaused = false
+        phase = .highScoreEntry(HighScoreEntryState(score: score, level: level))
+    }
+
+    /// How long one shovelful takes when digging, and when filling.
+    public static let digStrokeTime = 0.135
+    public static let fillStrokeTime = 0.11
 
     public func togglePause() {
         switch phase {
@@ -305,7 +318,7 @@ public final class GameEngine {
         self.lives = 3
         self.oxygen = Double(levelConfig.startingOxygen)
         self.nextExtraLifeScore = MonstersScoring.firstExtraLifeScore
-        self.player = Player(pos: Vec2(ArenaSpec.colCenterX(8), ArenaSpec.floorY(5)), floor: 5)
+        self.player = Player(pos: Vec2(ArenaSpec.colCenterX(ArenaSpec.cols / 2), ArenaSpec.floorY(5)), floor: 5)
         self.phase = .playing
     }
 
@@ -366,7 +379,7 @@ public final class GameEngine {
         smartActionLatch = .none
 
         // Spawn explorer at bottom center
-        player = Player(pos: Vec2(ArenaSpec.colCenterX(8), ArenaSpec.floorY(5)), floor: 5)
+        player = Player(pos: Vec2(ArenaSpec.colCenterX(ArenaSpec.cols / 2), ArenaSpec.floorY(5)), floor: 5)
         player.invulnTimer = enterPlaying ? 1.0 : 0
 
         // Spawn monsters staggered across upper floors 0...3
@@ -392,7 +405,7 @@ public final class GameEngine {
         girders = Array(repeating: Array(repeating: GirderTile(), count: ArenaSpec.cols), count: ArenaSpec.floors)
         oxygen = Double(levelConfig.startingOxygen)
         smartActionLatch = .none
-        player = Player(pos: Vec2(ArenaSpec.colCenterX(8), ArenaSpec.floorY(5)), floor: 5)
+        player = Player(pos: Vec2(ArenaSpec.colCenterX(ArenaSpec.cols / 2), ArenaSpec.floorY(5)), floor: 5)
         player.invulnTimer = 2.0
 
         // Reset any trapped/falling monsters cleanly to upper patrol floors away from spawn
@@ -426,13 +439,23 @@ public final class GameEngine {
     // MARK: - Player Movement, Climbing, Digging & Filling
 
     private func updatePlayer(dt: Double, input: PlayerInput) {
+        previousAction = player.action
         player.action = .none
         if !input.smartActionHeld {
             smartActionLatch = .none
         }
+        let actionHeld = input.smartActionHeld || input.digHeld || input.fillHeld
+        let actionPressed = actionHeld && !actionHeldLastFrame
+        actionHeldLastFrame = actionHeld
+
+        // A press that finds nothing to dig or fill still answers, with a clunk and a puff at the shovel.
+        if actionPressed && player.onLadder {
+            refuseAction()
+        }
 
         // 1. Handle Dig / Fill / Smart Action when standing on a girder
-        if !player.onLadder && (input.smartActionHeld || input.digHeld || input.fillHeld) {
+        if !player.onLadder && actionHeld {
+            defer { if actionPressed && player.action == .none { refuseAction() } }
             if input.smartActionHeld {
                 if hasTrappedMonsterWithinReach() {
                     smartActionLatch = .filling
@@ -562,8 +585,19 @@ public final class GameEngine {
 
     private func digCandidateColumns() -> [Int] {
         let curCol = ArenaSpec.colForX(player.pos.x)
-        // Always dig into the deck tile directly in front of the explorer where the plasma spade strikes.
-        return [curCol + player.facing]
+        // Dig into the deck tile directly in front of the explorer. If that is a ladder junction (or off the
+        // field), dig the tile on the other side instead and turn to face it.
+        let front = curCol + player.facing
+        let frontBlocked = front < 0 || front >= ArenaSpec.cols ||
+            hasLadderUp(floor: player.floor, col: front) || hasLadderDown(floor: player.floor, col: front)
+        return frontBlocked ? [front, curCol - player.facing] : [front]
+    }
+
+    private func refuseAction() {
+        let shovel = Vec2(player.pos.x + Double(player.facing) * 20, ArenaSpec.floorY(player.floor) - 4)
+        let pan = Float((shovel.x / ArenaSpec.width) * 2.0 - 1.0)
+        pendingSoundEvents.append(.actionRefused(x: pan))
+        emitSparks(at: shovel, count: 7, color: ColorRGBA(hex: 0x9AA4B4))
     }
 
     private func hasTrappedMonsterWithinReach() -> Bool {
@@ -608,21 +642,22 @@ public final class GameEngine {
         }
         player.action = .digging(floor: player.floor, col: targetCol)
         player.animPhase += dt * 18.0
+        // Each shovelful takes the hole one stage deeper; the first lands at once, then one per digStrokeTime.
+        if previousAction != player.action { shovelClock = Self.digStrokeTime }
+        shovelClock += dt
+        guard shovelClock >= Self.digStrokeTime else { return true }
+        shovelClock = min(shovelClock - Self.digStrokeTime, Self.digStrokeTime)
         let wasOpen = girders[player.floor][targetCol].isOpen
-        girders[player.floor][targetCol].digProgress = min(1.0, girders[player.floor][targetCol].digProgress + dt * 1.85)
+        girders[player.floor][targetCol].digProgress = min(1.0, girders[player.floor][targetCol].digProgress + 1.0 / Double(GirderTile.depthStages))
         let pan = Float((ArenaSpec.colCenterX(targetCol) / ArenaSpec.width) * 2.0 - 1.0)
 
-        digSoundTimer -= dt
-        if digSoundTimer <= 0 {
-            digSoundTimer = 0.11
-            pendingSoundEvents.append(.digTick(x: pan))
-            pendingHapticEvents.append(.dig)
-            emitSparks(
-                at: Vec2(ArenaSpec.colCenterX(targetCol), ArenaSpec.floorY(player.floor) + 6),
-                count: 4,
-                color: levelConfig.palette.girderHighlight
-            )
-        }
+        pendingSoundEvents.append(.digTick(x: pan))
+        pendingHapticEvents.append(.dig)
+        emitSparks(
+            at: Vec2(ArenaSpec.colCenterX(targetCol), ArenaSpec.floorY(player.floor) + 6),
+            count: 4,
+            color: levelConfig.palette.girderHighlight
+        )
 
         if !wasOpen && girders[player.floor][targetCol].isOpen {
             pendingSoundEvents.append(.holeOpened(x: pan))
@@ -682,15 +717,21 @@ public final class GameEngine {
         }
         player.action = .filling(floor: player.floor, col: targetCol)
         player.animPhase += dt * 18.0
-        girders[player.floor][targetCol].digProgress = max(0.0, girders[player.floor][targetCol].digProgress - dt * 2.3)
+        // Filling puts the hole back a stage at a time; the first shovelful lands at once.
+        if previousAction != player.action { shovelClock = Self.fillStrokeTime }
+        shovelClock += dt
+        guard shovelClock >= Self.fillStrokeTime else { return true }
+        shovelClock = min(shovelClock - Self.fillStrokeTime, Self.fillStrokeTime)
+        girders[player.floor][targetCol].digProgress = max(0.0, girders[player.floor][targetCol].digProgress - 1.0 / Double(GirderTile.depthStages))
 
-        digSoundTimer -= dt
-        if digSoundTimer <= 0 {
-            digSoundTimer = 0.11
-            let pan = Float((ArenaSpec.colCenterX(targetCol) / ArenaSpec.width) * 2.0 - 1.0)
-            pendingSoundEvents.append(.fillTick(x: pan))
-            pendingHapticEvents.append(.fill)
-        }
+        let pan = Float((ArenaSpec.colCenterX(targetCol) / ArenaSpec.width) * 2.0 - 1.0)
+        pendingSoundEvents.append(.fillTick(x: pan))
+        pendingHapticEvents.append(.fill)
+        emitSparks(
+            at: Vec2(ArenaSpec.colCenterX(targetCol), ArenaSpec.floorY(player.floor) + 6),
+            count: 4,
+            color: levelConfig.palette.girderHighlight
+        )
         return true
     }
 

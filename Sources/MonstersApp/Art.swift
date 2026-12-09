@@ -145,7 +145,9 @@ enum Art {
         // EVA Space Miner (Player - PS5 3D CG)
         addHiRes("heroIdle", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .idle) }
         addHiRes("heroWalk0", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .walk0) }
-        addHiRes("heroWalk1", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .walk1) }
+        addHiRes("heroWalk1", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .idle) }
+        addHiRes("heroWalk2", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .walk1) }
+        addHiRes("heroWalk3", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .idle) }
         addHiRes("heroClimb0", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb0) }
         addHiRes("heroClimb1", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb1) }
         addHiRes("heroHit", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .hit) }
@@ -183,9 +185,6 @@ enum Art {
         add("flare", 256, 256, CGSize(width: 1, height: 1), drawFlare)
         for i in 0..<4 { add("debris\(i)", 64, 64, CGSize(width: 20, height: 20)) { ctx in drawDebris(ctx, seed: i) } }
         add("bolt", 128, 32, CGSize(width: 4, height: 1), drawBolt)
-        add("vignetteBar", 64, 16, nil, drawVignetteBar)
-        add("reticle", 64, 64, CGSize(width: 32, height: 32), drawReticle)
-
         // Logo
         add("logo", 1200, 280, CGSize(width: 1200, height: 280), drawLogo)
 
@@ -665,21 +664,6 @@ enum Art {
         let p = path(pts)
         linear(ctx, p, [rgb(0.45, 0.88, 1.0), rgb(0.16, 0.32, 0.56)], CGPoint(x: 4, y: 16), CGPoint(x: 16, y: 4))
         stroke(ctx, p, ink, 0.9)
-    }
-
-    static func drawVignetteBar(_ ctx: CGContext) {
-        linear(ctx, rect(0, 0, 64, 16),
-               [rgb(1, 1, 1, 0), rgb(1, 1, 1, 1), rgb(1, 1, 1, 1), rgb(1, 1, 1, 0)],
-               CGPoint(x: 0, y: 8), CGPoint(x: 64, y: 8), locations: [0, 0.2, 0.8, 1])
-    }
-
-    static func drawReticle(_ ctx: CGContext) {
-        let c = rgb(0.35, 0.95, 1.0, 0.9)
-        stroke(ctx, circle(16, 16, 9), c, 1.4)
-        for a in [0 as CGFloat, .pi / 2, .pi, 3 * .pi / 2] {
-            line(ctx, (16 + cos(a) * 11, 16 + sin(a) * 11), (16 + cos(a) * 15, 16 + sin(a) * 15), c, 1.5)
-        }
-        fill(ctx, circle(16, 16, 1.8), rgb(1, 1, 1))
     }
 
     // MARK: - Title Logo

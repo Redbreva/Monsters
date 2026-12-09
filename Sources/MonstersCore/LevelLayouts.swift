@@ -76,60 +76,62 @@ public struct LevelPalette: Equatable, Sendable {
 
 public struct LevelConfig: Equatable, Sendable {
     public let level: Int
-    public let ladders: [[Int]] // 5 arrays (gap 0..4 between floor f and f+1), columns in 0..<18
+    public let ladders: [[Int]] // 5 arrays (gap 0..4 between floor f and f+1), columns in 0..<ArenaSpec.cols
     public let monsters: [MonsterKind]
     public let monsterSpeed: Double
     public let startingOxygen: Int
     public let palette: LevelPalette
 
+    // Ladder columns for each gap between floors, on the 30-column field. Every gap has at least two ladders, so every
+    // floor can be reached, and ladders in a gap are at least three columns apart.
     public static let ladderTemplates: [[[Int]]] = [
-        // Layout 1: Classic staggered Space Panic / BBC Monsters
+        // Layout 1: Staggered
         [
-            [2, 9, 15],
-            [5, 12],
-            [1, 8, 16],
-            [4, 11, 14],
-            [2, 7, 15]
+            [3, 13, 24],
+            [8, 19, 27],
+            [1, 11, 21],
+            [6, 16, 26],
+            [3, 12, 23]
         ],
-        // Layout 2: Dual central spines + flankers
+        // Layout 2: Spines and flankers
         [
-            [3, 8, 14],
-            [1, 6, 11, 16],
-            [4, 9, 13],
-            [2, 7, 15],
-            [5, 10, 14]
+            [5, 14, 23],
+            [2, 9, 19, 27],
+            [6, 15, 24],
+            [1, 11, 20, 28],
+            [4, 14, 25]
         ],
-        // Layout 3: Wide zig-zag
+        // Layout 3: Long zig-zag
         [
-            [1, 10, 16],
-            [4, 13],
-            [2, 8, 15],
-            [5, 11],
-            [1, 7, 14, 16]
+            [2, 17, 27],
+            [8, 22],
+            [4, 13, 25],
+            [10, 19],
+            [2, 15, 27]
         ],
-        // Layout 4: Twin towers
+        // Layout 4: Twin shafts
         [
-            [4, 13],
-            [2, 8, 15],
-            [5, 12],
-            [1, 7, 10, 16],
-            [3, 9, 14]
+            [7, 22],
+            [3, 12, 17, 26],
+            [7, 22],
+            [1, 10, 19, 28],
+            [5, 14, 24]
         ],
-        // Layout 5: Tight gauntlet
+        // Layout 5: Gauntlet
         [
-            [2, 7, 12, 16],
-            [4, 9, 14],
-            [1, 6, 11, 15],
-            [3, 8, 13],
-            [2, 10, 16]
+            [2, 9, 16, 23, 28],
+            [5, 12, 20, 26],
+            [1, 8, 15, 22, 28],
+            [4, 11, 18, 25],
+            [2, 10, 19, 27]
         ],
-        // Layout 6: Classic symmetric
+        // Layout 6: Mirrored wings
         [
-            [3, 9, 14],
-            [1, 6, 11, 16],
-            [4, 8, 13],
-            [2, 9, 15],
-            [1, 5, 12, 16]
+            [4, 14, 25],
+            [1, 9, 20, 28],
+            [6, 15, 23],
+            [2, 11, 18, 27],
+            [1, 8, 21, 28]
         ]
     ]
 

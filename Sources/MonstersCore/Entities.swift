@@ -3,8 +3,13 @@ import Foundation
 public struct GirderTile: Equatable, Sendable {
     public var digProgress: Double // 0.0 = intact, 1.0 = fully open hole
 
+    /// A hole is dug one shovelful at a time: each one takes it a stage deeper, and filling takes it back a stage.
+    public static let depthStages = 4
+
     public var isOpen: Bool { digProgress >= 1.0 }
     public var isPartiallyDug: Bool { digProgress > 0.05 && digProgress < 1.0 }
+    /// How many shovelfuls deep the hole is (0 = intact, depthStages = a full hole a monster can fall into).
+    public var depth: Int { Int((digProgress * Double(Self.depthStages)).rounded()) }
 
     public init(digProgress: Double = 0.0) {
         self.digProgress = min(1.0, max(0.0, digProgress))
