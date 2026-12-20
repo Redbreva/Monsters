@@ -150,6 +150,8 @@ enum Art {
         addHiRes("heroWalk3", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .idle) }
         addHiRes("heroClimb0", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb0) }
         addHiRes("heroClimb1", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb1) }
+        addHiRes("heroClimb2", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb0) }
+        addHiRes("heroClimb3", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb1) }
         addHiRes("heroHit", 256, 288, fallbackDesign: CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .hit) }
         addHiRes("heroDig0", 320, 288, fallbackDesign: CGSize(width: 60, height: 54)) { ctx in drawHeroWork(ctx, fillMode: false, phase: 0) }
         addHiRes("heroDig1", 320, 288, fallbackDesign: CGSize(width: 60, height: 54)) { ctx in drawHeroWork(ctx, fillMode: false, phase: 1) }

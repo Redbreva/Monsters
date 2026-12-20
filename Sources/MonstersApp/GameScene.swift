@@ -651,9 +651,13 @@ final class GameScene {
             var rot: Float = 0
 
             switch m.state {
-            case .patrolling, .climbing:
+            case .patrolling:
                 // Stride frames follow the distance walked, so the feet don't skate.
                 let f = abs(Int(floor(m.pos.x / monsterStrideLength))) % 2
+                spriteName = retro ? "\(retroTag)\(f)" : "\(tag)\(f)"
+            case .climbing:
+                // Drive climbing monsters by Y position so they animate up/down ladders instead of freezing.
+                let f = abs(Int(floor(m.pos.y / 14.0))) % 2
                 spriteName = retro ? "\(retroTag)\(f)" : "\(tag)\(f)"
             case let .trapped(_, _, rem):
                 spriteName = retro ? "\(retroTag)Trapped" : "\(tag)Trapped"
@@ -706,8 +710,13 @@ final class GameScene {
                         b.sprite("dot", x: cutX, y: cutY, w: 28, h: 28, color: glow(color(0.32, 0.94, 1.0), retro ? 0.65 : 1.25))
                     case .none:
                         if engine.player.onLadder {
-                            let cf = abs(Int(engine.player.animPhase * 0.45)) % 2
-                            b.sprite(retro ? "retroHeroClimb\(cf)" : "heroClimb\(cf)", x: hp.x, y: standY, w: standW, h: standH)
+                            if retro {
+                                let cf = abs(Int(engine.player.animPhase * 0.45)) % 2
+                                b.sprite("retroHeroClimb\(cf)", x: hp.x, y: standY, w: standW, h: standH)
+                            } else {
+                                let cf = abs(Int(floor(engine.player.pos.y / 11.0))) % 4
+                                b.sprite("heroClimb\(cf)", x: hp.x, y: standY, w: standW, h: standH)
+                            }
                         } else if heroMovedXThisFrame || (standStillTime < 0.1 && walkDistance > 0) {
                             let wf = Int(walkDistance / walkCycleLength * 4) % 4
                             b.sprite(retro ? "retroHeroWalk\(wf)" : "heroWalk\(wf)", x: hp.x, y: standY, w: standW * facing, h: standH)

@@ -19,16 +19,17 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SHEET_V1 = ROOT / "space_miner_sprite_sheet_1796676231151.jpg"   # idle, stride A, stride B, lunge (strike)
-SHEET_V2 = ROOT / "space_miner_sprite_sheet_v2_1796676248487.jpg"  # idle, stride A, stride B, shovel overhead
-SHEET_CLIMB = ROOT / "eva_space_miner_climb_dig_sheet_v3_1796676282008.jpg"
-SHEET_ALIEN = ROOT / "crimson_alien_sprite_sheet_2x2_v2_1796676250462.jpg"
+SAMPLE = ROOT / "SampleImages"
+SHEET_V1 = SAMPLE / "space_miner_sprite_sheet_1796676231151.jpg"   # idle, stride A, stride B, lunge (strike)
+SHEET_V2 = SAMPLE / "space_miner_sprite_sheet_v2_1796676248487.jpg"  # idle, stride A, stride B, shovel overhead
+SHEET_ALIEN = SAMPLE / "crimson_alien_sprite_sheet_2x2_v2_1796676250462.jpg"
+V2_CUT = SAMPLE / "sprites_v2" / "cutouts"
 BANK = ROOT / "Sources/MonstersApp/SpriteBankData.swift"
 import colorsys
 
 BASELINE = 276        # feet sit on this row of the 288-row canvas
 FIGURE_H = 262        # idle height (helmet light to soles) in canvas pixels; the same scale is used for every pose
-PASSING_RISE = 6      # passing frames sit this much higher (about one point on screen)
+PASSING_RISE = 4      # passing frames sit this much higher
 
 
 def cell(sheet, col, row, inset=0):
@@ -153,17 +154,64 @@ def place(img, scale, canvas_w, anchor_x, rise=0, squash=1.0):
     return canvas
 
 
+def clean_cutout(img):
+    """Trim faint Vision cutout noise (< 18 alpha) and clamp outer fringe without dark halo."""
+    img = img.convert("RGBA")
+    px = img.load()
+    w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a < 18:
+                px[x, y] = (0, 0, 0, 0)
+            elif a < 245:
+                na = round((a - 18) / (245 - 18) * 255)
+                px[x, y] = (r, g, b, na)
+            else:
+                px[x, y] = (r, g, b, 255)
+    return img
+
+
+def helmet_width(img):
+    """Width of the round white helmet near the horizontal centre, ignoring raised arms."""
+    box = figure_box(img)
+    cx = (box[0] + box[2]) // 2
+    half = int((box[2] - box[0]) * 0.24)
+    y0 = box[1] + int((box[3] - box[1]) * 0.04)
+    y1 = box[1] + int((box[3] - box[1]) * 0.30)
+    px = img.load()
+    row_widths = []
+    for y in range(y0, y1):
+        xs = [x for x in range(max(box[0], cx - half), min(box[2], cx + half)) if px[x, y][3] > 128]
+        if xs:
+            row_widths.append(xs[-1] - xs[0] + 1)
+    return max(row_widths) if row_widths else (box[2] - box[0])
+
+
+def place_climb_centered(img, scale, canvas_size=(256, 288), baseline=BASELINE):
+    box = figure_box(img)
+    fig = img.crop(box)
+    scale = min(scale, (canvas_size[0] - 8) / fig.width, (baseline - 4) / fig.height)
+    fig = fig.resize((max(1, round(fig.width * scale)), max(1, round(fig.height * scale))), Image.LANCZOS)
+    canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+    canvas.alpha_composite(fig, ((canvas_size[0] - fig.width) // 2, baseline - fig.height))
+    return canvas
+
+
 def main():
     preview = Path(sys.argv[sys.argv.index("--preview") + 1]) if "--preview" in sys.argv else None
     v1, v2 = Image.open(SHEET_V1), Image.open(SHEET_V2)
     idle = key_out(cell(v1, 0, 0))
     stride_a, stride_b = key_out(cell(v1, 1, 0)), key_out(cell(v1, 0, 1))
     strike, windup = key_out(cell(v1, 1, 1)), key_out(cell(v2, 1, 1))
-    # Walk: stride A, passing (the idle pose, raised a little), stride B, passing. Dig: wind-up then strike.
-    # Fill: the strike pose, then the same pose crouched a little (tamping the hole shut).
+    walk1_v2 = clean_cutout(Image.open(V2_CUT / "heroWalk1.png"))
+    # Walk: stride A, passing (dedicated mid-stride cutout raised slightly), stride B, passing.
+    # Dig: wind-up then strike. Fill: the strike pose, then the same pose crouched a little.
 
     box = figure_box(idle)
     scale = FIGURE_H / (box[3] - box[1])
+    w1_box = figure_box(walk1_v2)
+    walk1_scale = FIGURE_H / (w1_box[3] - w1_box[1])
     stand_x = 138                       # visor x on the 256-wide standing canvas (body centred at 128)
     # Dig and fill sprites are 320 wide and drawn 13 points ahead of the miner, so their anchor sits further left.
     work_x = 88 + (stand_x - 128)
@@ -171,21 +219,29 @@ def main():
     sprites = {
         "heroIdle": place(idle, scale, 256, stand_x),
         "heroWalk0": place(stride_a, scale, 256, stand_x),
-        "heroWalk1": place(idle, scale, 256, stand_x, PASSING_RISE),
+        "heroWalk1": place(walk1_v2, walk1_scale, 256, stand_x, PASSING_RISE),
         "heroWalk2": place(stride_b, scale, 256, stand_x),
-        "heroWalk3": place(idle, scale, 256, stand_x, PASSING_RISE),
+        "heroWalk3": place(walk1_v2, walk1_scale, 256, stand_x, PASSING_RISE),
         "heroDig0": place(windup, scale, 320, work_x),
         "heroDig1": place(strike, scale, 320, work_x),
         "heroFill0": place(strike, scale, 320, work_x),
         "heroFill1": place(strike, scale, 320, work_x, squash=0.95),   # tamping: the lunge pose crouched a little
     }
 
-    # Climbing (from behind): the v3 climb sheet's top row, trousers recoloured navy, feet on the same baseline.
-    ev = Image.open(SHEET_CLIMB)
-    climb = [navy_legs(key_out(cell(ev, c, 0))) for c in (0, 1)]
-    c0, s_climb = fit(climb[0], (256, 288), (79, 17, 177, BASELINE))
-    c1, _ = fit(climb[1], (256, 288), (79, 17, 177, BASELINE), s_climb)
-    sprites["heroClimb0"], sprites["heroClimb1"] = c0, c1
+    # 4-frame matching dark-navy EVA suit climb (from behind):
+    #   0: left high reach, 1: pull-up/passing, 2: right high reach (flipped 0), 3: mirrored pull-up (flipped 1)
+    climb0_raw = clean_cutout(Image.open(V2_CUT / "heroClimb0.png"))
+    climb1_raw = clean_cutout(Image.open(V2_CUT / "heroClimb1.png"))
+    c0_box = figure_box(climb0_raw)
+    c0_scale = min(FIGURE_H / (c0_box[3] - c0_box[1]), (256 - 12) / (c0_box[2] - c0_box[0]))
+    c0_hw = helmet_width(climb0_raw) * c0_scale
+    c1_scale = c0_hw / max(1, helmet_width(climb1_raw))
+    c0 = place_climb_centered(climb0_raw, c0_scale)
+    c1 = place_climb_centered(climb1_raw, c1_scale)
+    sprites["heroClimb0"] = c0
+    sprites["heroClimb1"] = c1
+    sprites["heroClimb2"] = c0.transpose(Image.FLIP_LEFT_RIGHT)
+    sprites["heroClimb3"] = c1.transpose(Image.FLIP_LEFT_RIGHT)
 
     # Monsters: 240x220 canvases, boxes matching the previous sprites so the game's offsets still line up.
     al = Image.open(SHEET_ALIEN)
@@ -220,6 +276,29 @@ def main():
             preview.mkdir(parents=True, exist_ok=True)
             img.save(preview / f"{name}.png")
     BANK.write_text(text)
+    if preview:
+        from PIL import ImageDraw
+        order = [
+            "heroIdle", "heroWalk0", "heroWalk1", "heroWalk2", "heroWalk3",
+            "heroClimb0", "heroClimb1", "heroClimb2", "heroClimb3",
+            "heroDig0", "heroDig1", "heroFill0", "heroFill1",
+            "red0", "red1", "redTrapped", "redFall", "redStun",
+        ]
+        cols, cw, ch, pad = 5, 190, 210, 12
+        rows = (len(order) + cols - 1) // cols
+        sheet = Image.new("RGB", (cols * cw + pad * 2, rows * ch + 40), (22, 26, 36))
+        dr = ImageDraw.Draw(sheet)
+        dr.text((12, 10), "Monsters Part A Sprite Preview (EVA Climb + Walk1 + Alien Tiers)", fill=(255, 220, 100))
+        for i, name in enumerate(order):
+            r, c = divmod(i, cols)
+            x0, y0 = pad + c * cw, 34 + r * ch
+            dr.rectangle([x0 + 2, y0 + 2, x0 + cw - 4, y0 + ch - 24], fill=(42, 48, 64), outline=(80, 92, 114))
+            im = sprites[name]
+            sc = min((cw - 16) / im.width, (ch - 34) / im.height)
+            sm = im.resize((max(1, round(im.width * sc)), max(1, round(im.height * sc))), Image.LANCZOS)
+            sheet.paste(sm, (x0 + (cw - sm.width) // 2, y0 + ch - 26 - sm.height), sm)
+            dr.text((x0 + 8, y0 + ch - 20), name, fill=(230, 236, 245))
+        sheet.save(preview / "contact_sheet.png")
     print("wrote", ", ".join(sprites))
 
 
