@@ -75,6 +75,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>public.app-category.arcade-games</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Dig traps in the girders and drop monsters through the floors in the Acornsoft BBC Micro classic (Space Panic).</string>
     <key>GCSupportedGameControllers</key>
     <array>
         <dict>
