@@ -1,4 +1,5 @@
 import AppKit
+import BBCFrame
 import MetalKit
 import MonstersCore
 
@@ -56,7 +57,7 @@ final class GameView: MTKView {
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         if layout.strip.contains(viewPoint(event)) {
-            if let i = KeyStrip.hit(layout.strip, viewPoint(event)) { scene?.pressKey(i + 1) }
+            if let f = KeyStrip.fKeyNumber(at: viewPoint(event), in: layout.strip) { scene?.pressKey(f) }
             return
         }
         // Ctrl-click acts as a right click, as elsewhere on the Mac.
@@ -150,6 +151,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
         appMenu.addItem(withTitle: "Quit Monsters", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
+        let gameItem = NSMenuItem()
+        main.addItem(gameItem)
+        let gameMenu = NSMenu(title: "Game")
+        gameMenu.addItem(withTitle: "Pause / Resume (F2)", action: #selector(pauseResumeMenu), keyEquivalent: "")
+        gameMenu.addItem(withTitle: "End Current Game (F11)", action: #selector(endGameMenu), keyEquivalent: "")
+        gameItem.submenu = gameMenu
+
         let viewItem = NSMenuItem()
         main.addItem(viewItem)
         let viewMenu = NSMenu(title: "View")
@@ -161,6 +169,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
         NSApp.mainMenu = main
     }
 
+    @objc func pauseResumeMenu() { scene?.pressKey(2) }
+    @objc func endGameMenu() { scene?.pressKey(11) }
     @objc func nextDisplayMode() { scene?.cycleDisplayMode() }
     @objc func toggleFullScreenMenu() { toggleFullscreen() }
     @objc func toggleMuteMenu() { scene?.toggleMute() }

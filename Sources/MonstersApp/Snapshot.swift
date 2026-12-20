@@ -1,4 +1,5 @@
 import AppKit
+import BBCFrame
 import ImageIO
 import Metal
 import MonstersCore

@@ -16,6 +16,9 @@ let package = Package(
             targets: ["MonstersApp"]
         )
     ],
+    dependencies: [
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.0.1"),
+    ],
     targets: [
         .target(
             name: "MonstersCore",
@@ -23,7 +26,11 @@ let package = Package(
         ),
         .executableTarget(
             name: "MonstersApp",
-            dependencies: ["MonstersCore"],
+            dependencies: [
+                "MonstersCore",
+                .product(name: "BBCController", package: "BBCGameKit"),
+                .product(name: "BBCFrame", package: "BBCGameKit"),
+            ],
             path: "Sources/MonstersApp",
             linkerSettings: [
                 .linkedFramework("AppKit"),
