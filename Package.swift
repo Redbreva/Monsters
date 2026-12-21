@@ -17,11 +17,12 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.0.1"),
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.1.1"),
     ],
     targets: [
         .target(
             name: "MonstersCore",
+            dependencies: [.product(name: "BBCHighScores", package: "BBCGameKit")],
             path: "Sources/MonstersCore"
         ),
         .executableTarget(
@@ -30,6 +31,7 @@ let package = Package(
                 "MonstersCore",
                 .product(name: "BBCController", package: "BBCGameKit"),
                 .product(name: "BBCFrame", package: "BBCGameKit"),
+                .product(name: "BBCAppShell", package: "BBCGameKit"),
             ],
             path: "Sources/MonstersApp",
             linkerSettings: [
