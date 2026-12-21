@@ -141,16 +141,19 @@ def visor_x(img):
     px = img.load()
     xs = [x for y in range(img.size[1]) for x in range(img.size[0])
           if px[x, y][3] > 200 and px[x, y][0] > 150 and 90 < px[x, y][1] < 200 and px[x, y][2] < 70]
-    return sum(xs) / len(xs)
+    return (sum(xs) / len(xs)) if xs else (img.width * 0.5)
 
 
 def place(img, scale, canvas_w, anchor_x, rise=0, squash=1.0):
     box = figure_box(img)
     fig = img.crop(box)
-    fig = fig.resize((round(fig.width * scale), round(fig.height * scale * squash)), Image.LANCZOS)
-    vx = (visor_x(img) - box[0]) * scale
+    eff_scale = min(scale, (canvas_w - 8) / fig.width, (BASELINE - 4) / (fig.height * squash))
+    fig = fig.resize((max(1, round(fig.width * eff_scale)), max(1, round(fig.height * eff_scale * squash))), Image.LANCZOS)
+    vx = (visor_x(img) - box[0]) * eff_scale
+    px = max(2, min(canvas_w - fig.width - 2, round(anchor_x - vx)))
+    py = max(2, min(288 - fig.height - 2, BASELINE - fig.height - rise))
     canvas = Image.new("RGBA", (canvas_w, 288), (0, 0, 0, 0))
-    canvas.alpha_composite(fig, (round(anchor_x - vx), BASELINE - fig.height - rise))
+    canvas.alpha_composite(fig, (px, py))
     return canvas
 
 
@@ -200,13 +203,20 @@ def place_climb_centered(img, scale, canvas_size=(256, 288), baseline=BASELINE):
 
 def main():
     preview = Path(sys.argv[sys.argv.index("--preview") + 1]) if "--preview" in sys.argv else None
-    v1, v2 = Image.open(SHEET_V1), Image.open(SHEET_V2)
+    v1 = Image.open(SHEET_V1)
     idle = key_out(cell(v1, 0, 0))
-    stride_a, stride_b = key_out(cell(v1, 1, 0)), key_out(cell(v1, 0, 1))
-    strike, windup = key_out(cell(v1, 1, 1)), key_out(cell(v2, 1, 1))
+    stride_a = key_out(cell(v1, 1, 0))
     walk1_v2 = clean_cutout(Image.open(V2_CUT / "heroWalk1.png"))
-    # Walk: stride A, passing (dedicated mid-stride cutout raised slightly), stride B, passing.
-    # Dig: wind-up then strike. Fill: the strike pose, then the same pose crouched a little.
+    walk2_v2 = clean_cutout(Image.open(V2_CUT / "heroWalk2.png"))
+    walk3_v2 = clean_cutout(Image.open(V2_CUT / "heroWalk3.png"))
+    dig0_v2 = clean_cutout(Image.open(V2_CUT / "heroDig0.png"))
+    dig1_v2 = clean_cutout(Image.open(V2_CUT / "heroDig1.png"))
+    hit_v2 = clean_cutout(Image.open(V2_CUT / "heroHit.png"))
+    # Complete lineless 3D PBR EVA Space Miner suite:
+    #   Walk: stride A (near leg fwd), passing A, stride B (TRUE opposite far leg fwd), passing B.
+    #   Dig:  two-hand wind-up over shoulder -> two-hand strike down/fwd.
+    #   Fill: two-hand forward press -> crouched tamp (squash=0.93).
+    #   Hit:  recoil/knockback with arms raised.
 
     box = figure_box(idle)
     scale = FIGURE_H / (box[3] - box[1])
@@ -220,12 +230,13 @@ def main():
         "heroIdle": place(idle, scale, 256, stand_x),
         "heroWalk0": place(stride_a, scale, 256, stand_x),
         "heroWalk1": place(walk1_v2, walk1_scale, 256, stand_x, PASSING_RISE),
-        "heroWalk2": place(stride_b, scale, 256, stand_x),
-        "heroWalk3": place(walk1_v2, walk1_scale, 256, stand_x, PASSING_RISE),
-        "heroDig0": place(windup, scale, 320, work_x),
-        "heroDig1": place(strike, scale, 320, work_x),
-        "heroFill0": place(strike, scale, 320, work_x),
-        "heroFill1": place(strike, scale, 320, work_x, squash=0.95),   # tamping: the lunge pose crouched a little
+        "heroWalk2": place(walk2_v2, walk1_scale, 256, stand_x),
+        "heroWalk3": place(walk3_v2, walk1_scale, 256, stand_x, PASSING_RISE),
+        "heroDig0": place(dig0_v2, walk1_scale, 320, work_x),
+        "heroDig1": place(dig1_v2, walk1_scale, 320, work_x),
+        "heroFill0": place(dig1_v2, walk1_scale, 320, work_x),
+        "heroFill1": place(dig1_v2, walk1_scale, 320, work_x, squash=0.93),
+        "heroHit": place(hit_v2, walk1_scale, 256, stand_x),
     }
 
     # 4-frame matching dark-navy EVA suit climb (from behind):
@@ -280,7 +291,7 @@ def main():
         from PIL import ImageDraw
         order = [
             "heroIdle", "heroWalk0", "heroWalk1", "heroWalk2", "heroWalk3",
-            "heroClimb0", "heroClimb1", "heroClimb2", "heroClimb3",
+            "heroClimb0", "heroClimb1", "heroClimb2", "heroClimb3", "heroHit",
             "heroDig0", "heroDig1", "heroFill0", "heroFill1",
             "red0", "red1", "redTrapped", "redFall", "redStun",
         ]
@@ -288,7 +299,7 @@ def main():
         rows = (len(order) + cols - 1) // cols
         sheet = Image.new("RGB", (cols * cw + pad * 2, rows * ch + 40), (22, 26, 36))
         dr = ImageDraw.Draw(sheet)
-        dr.text((12, 10), "Monsters Part A Sprite Preview (EVA Climb + Walk1 + Alien Tiers)", fill=(255, 220, 100))
+        dr.text((12, 10), "Monsters Complete EVA Space Miner Suite + Alien Tiers", fill=(255, 220, 100))
         for i, name in enumerate(order):
             r, c = divmod(i, cols)
             x0, y0 = pad + c * cw, 34 + r * ch
