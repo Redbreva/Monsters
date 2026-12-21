@@ -33,8 +33,8 @@ All are on the [Releases](../../releases) page. The app is ad hoc signed, not no
 
 - **The BBC frame**: a fixed 4:3 picture (1024 × 768) over a strip of twelve red BBC function keys. The window is 1024 × 832 and keeps its shape when resized, with black bars round it. The side panels, the grid and the in-game menus have gone.
 - **Score line**: SCORE, HIGH and LEVEL along the top of the picture; spare miners, the level's name, the monsters left and the oxygen gauge along the bottom.
-- **Function keys**: **F1** Play / Resume, **F2** Pause, **F3** Sound, **F4** Music, **F5** High scores, **F6** Controls, **F7** Scoring, **F8** Control, **F10** Full screen, **F11** Title, **F12** Hi-Res on/off. Keys that can't be used are dimmed; a key that is on is blue. Click them on the strip or press them on the keyboard.
-- **F8 chooses the control: KEYS or JOYSTICK**. Keyboard only to start with; the choice is remembered. Change it on the title page or when paused. A controller only plays when chosen (this game has no mouse control).
+- **Function keys**: **F1** Play / Resume, **F2** Pause, **F3** Sound, **F4** Music, **F5** High scores, **F6** Controls, **F7** Scoring, **F8** Control, **F10** Full screen, **F11** End game / Title, **F12** Hi-Res on/off. Keys that can't be used are dimmed; a key that is on is blue. Click them on the strip or press them on the keyboard. A macOS **Game** menu also offers **Pause / Resume (F2)** and **End Current Game (F11)**.
+- **F8 chooses the control: KEYS or JOYSTICK**. Keyboard only to start with; the choice is remembered. Change it on the title page or when paused. **JOYSTICK** can only be selected when a controller is connected, disconnect auto-pauses and reconnect restores **JOYSTICK**, battery level shows on **Controls (F6)** and **PAUSED**, and a non-blocking low-battery banner appears at 20% or below (clearing immediately when charging). This game has no mouse control.
 - **The pointer always stays visible**, and a click never starts a game: Space, Return or F1 do.
 - **A new title page** (logo, PRESS SPACE OR F1 TO PLAY, the top three scores), **High scores**, **Controls** and **Scoring** pages on F5, F6 and F7, and a plain **PAUSED** screen.
 - **A period BBC Micro title**: in the BBC Micro picture the title page has a blocky MONSTERS built from 8 × 8 character cells in MODE 2 colours, with its text in the BBC font.
@@ -52,7 +52,7 @@ All are on the [Releases](../../releases) page. The app is ad hoc signed, not no
 Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) pairing high-resolution character art with an authentic 1980 *Space Panic* / BBC Micro 8-bit sprite set:
 
 - **The BBC Frame**: a fixed 4:3 picture over a strip of twelve red BBC function keys, letterboxed when the window is resized or full screen, with the score line along the top and the spare miners, level name, monsters left and oxygen along the bottom.
-- **High-Resolution Characters & Structures (Hi-Res)**: An EVA Space Miner with gold-visor helmet, twin O2 pack, and plasma excavation spade (`idle`, `walk`, `dig`, `fill`, `climb`, converted from sprite sheets by `tools/convert_sprite_sheets.py`), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** walking, trapped, and tumbling as they fall), riveted Warren-truss steel decks with molten plasma-cut holes that deepen with each shovelful, a hazard-striped solid bottom floor, and a metallic **MONSTERS** marquee logo.
+- **High-Resolution Characters & Structures (Hi-Res)**: An upgraded EVA Space Miner with gold-visor helmet, twin O2 pack, and plasma excavation spade (`idle`, 4-frame `walk`, 4-frame back-view `climb`, two-handed `dig` and `fill`, and `hit` recoil, converted from sprite sheets by `tools/convert_sprite_sheets.py`), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** walking, climbing ladders smoothly, trapped, and tumbling as they fall), riveted Warren-truss steel decks with molten plasma-cut holes that deepen with each shovelful, a hazard-striped solid bottom floor, and a metallic **MONSTERS** marquee logo.
 - **Orbital Mining Station & Dynamic Lighting**: Procedural deep-space cosmos, twinkling starfield, ringed gas-giant planet, station hull ribs, skylight beams, reactor pit glow, and up to 6 dynamic point lights illuminating the backdrop from plasma cuts, suit headlamps, trapped monsters, and chain-crush explosions.
 - **Two Pictures** (`F12`):
   - **Hi-Res** — high-resolution characters, HDR bloom, dynamic lighting, subtle edge chromatic aberration, vignette, and fine film grain
@@ -74,7 +74,7 @@ Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussi
 
 ## Controls
 
-The game starts with the keyboard only. **F8** (on the title page or when paused) chooses **KEYS** or **JOYSTICK**; the choice is remembered between runs, and the controller only plays when chosen. The keyboard always works.
+The game starts with the keyboard only. **F8** (on the title page or when paused) chooses **KEYS** or **JOYSTICK**; the choice is remembered between runs, and **JOYSTICK** can only be selected when a controller is connected. If a controller disconnects mid-game, the game pauses automatically and restores **JOYSTICK** when it reconnects. The **Controls (F6)** and **PAUSED** screens show battery level and charging status (or `NO CONTROLLER`), and a non-blocking low-battery banner appears at 20% or below while unplugged (clearing when plugged in to charge). The keyboard always works.
 
 - **Keyboard**: `Arrows` / `WASD` walk & climb, `Space` / `Return` Smart Dig/Fill, `J` / `Q` / `1` Dig, `K` / `E` / `2` Fill, `F2` / `P` / `Esc` pause.
 - **PS5 DualSense / DualShock 4 / Xbox Controller** (F8 JOYSTICK): Stick or D-pad walk & climb, `Cross`/`A` Smart Dig/Fill, `Square`/`X`/`L1`/`L2` Dig, `Circle`/`B`/`R1`/`R2` Fill, `Options`/`Menu` pause, plus `CoreHaptics` rumble and DualSense lightbar status feedback.
@@ -91,7 +91,7 @@ Press a function key on the keyboard, or click it on the strip. Keys that can't 
 | `F2` | Pause | `F8` | Control: KEYS / JOYSTICK (title page or paused) |
 | `F3` | Sound on/off (also `M`) | `F9` | Not used |
 | `F4` | Music on/off | `F10` | Full screen (also `F` or `⌃⌘F`) |
-| `F5` | High scores page (title page) | `F11` | Back to the title page |
+| `F5` | High scores page (title page) | `F11` | End game / back to the title page |
 | `F6` | Controls page (title page) | `F12` | Hi-Res on/off (off is the BBC Micro picture; also `G`) |
 
 ## User Guide

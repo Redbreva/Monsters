@@ -36,7 +36,7 @@ In the BBC Micro picture the title is a period one: a blocky MONSTERS built from
 
 # Pausing
 
-**F2**, **Esc** or **P** pauses the game and shows a plain **PAUSED** screen. **F2**, **Esc** or **F1** (RESUME) carries on; **F11** goes back to the title page. You can change the control with **F8** while paused.
+**F2**, **Esc** or **P** pauses the game and shows a plain **PAUSED** screen with your current control status (including battery percentage when a controller is connected). **F2**, **Esc** or **F1** (**RESUME**) carries on; **F11** (**END GAME / TITLE**) ends the current game and returns to the title page. You can also use the macOS **Game** menu (**Pause / Resume (F2)** and **End Current Game (F11)**), and change the control with **F8** while paused.
 
 # Playing
 
@@ -51,15 +51,16 @@ In the BBC Micro picture the title is a period one: a blocky MONSTERS built from
 
 # Features
 - **Two Pictures** (F12):
-  - **Hi-Res**: an EVA Space Miner with gold-visor helmet, twin O2 pack and plasma spade (standing, walking, digging, filling and climbing, with a walk cycle that follows the distance moved), three horned monster tiers (walking, trapped, and tumbling as they fall), riveted steel girders with glowing plasma-cut holes, an orbital mining station with a ringed gas-giant planet, HDR bloom and up to 6 dynamic lights.
+  - **Hi-Res**: an upgraded EVA Space Miner with gold-visor helmet, twin O2 pack and plasma spade (standing, 4-frame walk following the distance moved, 4-frame back-view ladder climb, two-handed digging and filling, and hit recoil), three horned monster tiers (walking, smoothly climbing ladders, trapped, and tumbling as they fall), riveted steel girders with glowing plasma-cut holes, an orbital mining station with a ringed gas-giant planet, HDR bloom and up to 6 dynamic lights.
   - **BBC Micro**: authentic 1980 Space Panic / BBC Micro 8-bit pixel sprites (a 4-frame miner walk) on a jet-black field with crisp nearest-neighbour scaling, and a period block-letter title page in MODE 2 colours.
 - **Real-Time 48 kHz Synthesiser**: polyBLEP square, warm low-pass triangle and sine voices and LFSR-noise percussion with hall reverb, an octave-lower A-minor orbital theme, a trapped-monster alert, digging and filling sounds and cascading fall whistles.
 - **High Scores**: a top-8 table with 3-letter initials; the top three on the title page and the whole table on F5.
 
 # Controls
 
-The game starts with the keyboard only. **F8** (on the title page or when paused) chooses **KEYS** or **JOYSTICK**; the choice is remembered between runs, and a controller only plays when chosen. The keyboard always works. This game has no mouse control.
+The game starts with the keyboard only. **F8** (on the title page or when paused) chooses **KEYS** or **JOYSTICK**; the choice is remembered between runs, and **JOYSTICK** can only be selected when a controller is connected. The keyboard always works. This game has no mouse control.
 
+- **Disconnect & battery alerts**: if a controller disconnects mid-game, Monsters pauses automatically and restores **JOYSTICK** when it reconnects. The **Controls (F6)** and **PAUSED** screens show battery level and charging status (or **NO CONTROLLER** when none is attached). When battery drops to 20% or below while unplugged, a non-blocking warning banner appears at the top of the screen and clears as soon as the controller is plugged in to charge.
 - **Keyboard**: Arrow keys / WASD walk and climb, Space / Return dig or fill (does what is needed), J / Q / 1 dig, K / E / 2 fill, F2 / P / Esc pause.
 - **PS5 DualSense / DualShock 4 / Xbox Controller** (F8 JOYSTICK): left stick or D-pad walk and climb, Cross / A dig or fill, Square / X / L1 / L2 dig, Circle / B / R1 / R2 fill, Options / Menu pause, with CoreHaptics rumble and DualSense light bar feedback.
 
@@ -67,6 +68,7 @@ Space, Return or F1 start a game; a click never does.
 
 ![The Controls page (F6)](../08_controls.png)
 
+\pagebreak
 # Function keys
 
 Press a function key on the keyboard, or click it on the strip. Keys that can't be used are dimmed; a key that is on is blue.
@@ -77,7 +79,7 @@ Press a function key on the keyboard, or click it on the strip. Keys that can't 
 | F2 | Pause | F8 | Control: KEYS / JOYSTICK (title page or paused) |
 | F3 | Sound on/off (also M) | F9 | Not used |
 | F4 | Music on/off | F10 | Full screen (also F or ⌃⌘F) |
-| F5 | High scores page (title page) | F11 | Back to the title page |
+| F5 | High scores page (title page) | F11 | End game / back to the title page |
 | F6 | Controls page (title page) | F12 | Hi-Res on/off (off is the BBC Micro picture; also G) |
 
 # Installing a release
