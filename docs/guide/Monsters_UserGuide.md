@@ -1,6 +1,6 @@
 ---
 title: Monsters
-subtitle: macOS Native Edition — Version 2.3
+subtitle: macOS Native Edition — Version 2.4
 cover: ../02_level1.png
 cover_alt: Monsters Level 1 Acorn Cyan Steel in Hi-Res
 palette: 37474F 5F7D8C ECEFF1
@@ -25,7 +25,7 @@ This native macOS edition preserves all six orbital girder layouts inside the st
 # How to Play
 
 - **Goal:** Eliminate every hostile monster across all six girder levels by digging traps in front of them and filling the holes back in once they fall inside.
-- **Digging & Filling:** Every hole is the same width and takes **four shovelfuls** to open completely (if a ladder sits directly in front of you, you dig behind you instead; the bottom floor is solid). Fill a hole with a trapped monster inside to drop it straight through.
+- **Digging & Filling:** Every hole is the same width and takes **four shovelfuls** to open completely (if a ladder sits directly in front of you, you dig behind you instead; the bottom floor is solid). Fill a hole with a trapped monster inside to drop it straight through. Be quick: the faster its legs kick, the sooner it climbs out.
 - **The Monsters:**
   - **Red Chomper:** Defeated by a **1-floor** drop (**100 pts** per floor).
   - **Green Brute Boss:** Stunned by 1 floor; needs a **2-floor** drop through aligned holes (**200 pts** per floor).

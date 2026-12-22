@@ -1,8 +1,8 @@
-# Monsters (*Space Panic* Edition) — v2.3
+# Monsters (*Space Panic* Edition) — v2.4
 
 A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Monsters** (*Space Panic* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
-The game is played in a fixed 4:3 picture over a strip of twelve red BBC Micro function keys, in **Hi-Res** or as an 8-bit **BBC Micro** picture. Version **2.3** puts it in this BBC frame, on a wider, landscape play field with new ladder layouts, holes that get deeper with each shovelful, new Hi-Res art for the miner and the monsters, a new title page, a period BBC Micro title and a choice of keys or joystick on **F8**.
+The game is played in a fixed 4:3 picture over a strip of twelve red BBC Micro function keys, in **Hi-Res** or as an 8-bit **BBC Micro** picture. Version **2.4** brings the monsters to life: a proper walk, climbing seen from behind, and legs that kick when they are stuck in a hole, with a smoother Space Miner and a new app icon.
 
 ## Gallery
 
@@ -15,6 +15,8 @@ The game is played in a fixed 4:3 picture over a strip of twelve red BBC Micro f
 | ![Level 2 — Emerald Foundry](docs/03_level2_emerald.png) | ![Level 3 — Crimson Reactor](docs/05_level3_crimson.png) |
 | **Level 4 — Amber Scaffolding** | **High scores (F5)** |
 | ![Level 4 — Amber Scaffolding](docs/04_level4_amber.png) | ![High scores (F5)](docs/07_high_scores.png) |
+| **Stuck in the holes: red, green and blue** | **Climbing a ladder** |
+| ![Three trapped monsters](docs/14_monsters.png) | ![A monster climbing](docs/15_monster_climbing.png) |
 | **Controls (F6)** | **Scoring (F7)** |
 | ![Controls (F6)](docs/08_controls.png) | ![Scoring (F7)](docs/09_scoring.png) |
 
@@ -22,12 +24,23 @@ The game is played in a fixed 4:3 picture over a strip of twelve red BBC Micro f
 
 | Release | What | Files |
 |---|---|---|
-| **v2.3** | Current version (this code): the BBC frame and function-key strip | `Monsters-v2.3-macOS-arm64.dmg`, `Monsters-v2.3-macOS-arm64.zip` |
-| **v2.2** | Previous release | `Monsters-v2.2-macOS-arm64.dmg`, `Monsters-v2.2-macOS-arm64.zip` |
+| **v2.4** | Current version (this code): new monster and Space Miner animation | `Monsters-v2.4-macOS-arm64.dmg`, `Monsters-v2.4-macOS-arm64.zip` |
+| **v2.3** | Previous release: the BBC frame and function-key strip | `Monsters-v2.3-macOS-arm64.dmg`, `Monsters-v2.3-macOS-arm64.zip` |
+| **v2.2** | Earlier release | `Monsters-v2.2-macOS-arm64.dmg`, `Monsters-v2.2-macOS-arm64.zip` |
 | **v2.1** | Earlier release | `Monsters-v2.1-macOS-arm64.dmg`, `Monsters-v2.1-macOS-arm64.zip` |
 | **v2.0** | Earlier release | `Monsters-v2.0-macOS-arm64.dmg`, `Monsters-v2.0-macOS-arm64.zip` |
 
 All are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Monsters.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
+
+## What's New in v2.4
+
+- **Trapped monsters have legs**: a monster stuck in a hole now hangs through the girder with its legs kicking below and its arms waving, faster as it is about to get out. The BBC Micro monsters kick too.
+- **A proper monster walk**: 12 frames in which the legs swap over, matched to the distance covered so the feet stay put on the floor.
+- **Monsters climb ladders** hand over hand, seen from behind, instead of walking up them sideways.
+- **Stunned monsters** crouch at full size instead of shrinking.
+- **A smoother Space Miner**: new art for walking, climbing, digging, filling and being caught, in one matching EVA suit.
+- **New app icon**: a lighter background, and the whole monster.
+- **Mac polish**: a **Game** menu with **Pause / Resume (F2)** and **End Current Game (F11)**, and a redesigned user guide.
 
 ## What's New in v2.3
 
@@ -52,7 +65,7 @@ All are on the [Releases](../../releases) page. The app is ad hoc signed, not no
 Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) pairing high-resolution character art with an authentic 1980 *Space Panic* / BBC Micro 8-bit sprite set:
 
 - **The BBC Frame**: a fixed 4:3 picture over a strip of twelve red BBC function keys, letterboxed when the window is resized or full screen, with the score line along the top and the spare miners, level name, monsters left and oxygen along the bottom.
-- **High-Resolution Characters & Structures (Hi-Res)**: An upgraded EVA Space Miner with gold-visor helmet, twin O2 pack, and plasma excavation spade (`idle`, 4-frame `walk`, 4-frame back-view `climb`, two-handed `dig` and `fill`, and `hit` recoil, converted from sprite sheets by `tools/convert_sprite_sheets.py`), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** walking, climbing ladders smoothly, trapped, and tumbling as they fall), riveted Warren-truss steel decks with molten plasma-cut holes that deepen with each shovelful, a hazard-striped solid bottom floor, and a metallic **MONSTERS** marquee logo.
+- **High-Resolution Characters & Structures (Hi-Res)**: An upgraded EVA Space Miner with gold-visor helmet, twin O2 pack, and plasma excavation spade (`idle`, 4-frame `walk`, 4-frame back-view `climb`, two-handed `dig` and `fill`, and `hit` recoil, converted from sprite sheets by `tools/convert_sprite_sheets.py`), three distinct horned alien monster tiers (**Red Chomper**, **Green Brute Boss**, **Blue Apex Super Boss** a 12-frame walk, a back-view climb, kicking when trapped, stunned, and tumbling as they fall, animated by `tools/rig_monsters.py`), riveted Warren-truss steel decks with molten plasma-cut holes that deepen with each shovelful, a hazard-striped solid bottom floor, and a metallic **MONSTERS** marquee logo.
 - **Orbital Mining Station & Dynamic Lighting**: Procedural deep-space cosmos, twinkling starfield, ringed gas-giant planet, station hull ribs, skylight beams, reactor pit glow, and up to 6 dynamic point lights illuminating the backdrop from plasma cuts, suit headlamps, trapped monsters, and chain-crush explosions.
 - **Two Pictures** (`F12`):
   - **Hi-Res** — high-resolution characters, HDR bloom, dynamic lighting, subtle edge chromatic aberration, vignette, and fine film grain
@@ -118,7 +131,7 @@ open ~/Developer/Builds/Monsters/Monsters.app
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/`):
 
 ```zsh
-./package_release.sh 2.3
+./package_release.sh 2.4
 ```
 
 ### Render Screenshots & Icon
@@ -137,5 +150,5 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/
 | `Tests/MonstersCoreTests/` | The tests |
 | `assets/` | The app icon |
 | `docs/` | The gallery pictures, and `guide/` (the user guide's source) |
-| `tools/` | `convert_sprite_sheets.py` (Pillow): turns green-screen sprite sheets into the Hi-Res sprites |
+| `tools/` | `convert_sprite_sheets.py` (Pillow): turns green-screen sprite sheets into the Hi-Res sprites; `rig_monsters.py` (Pillow, numpy, OpenCV): bends the monster art at its joints to make the animation frames |
 | `bundle_app.sh`, `run_tests.sh`, `package_release.sh` | Build the app, run the tests, make the release downloads |

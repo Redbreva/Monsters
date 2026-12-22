@@ -117,6 +117,40 @@ enum Snapshot {
         scene.displayMode = .micro
         shoot("11_micro")
         scene.displayMode = .modern
+        // The monsters' poses: one of each kind in a hole and one of each walking
+        e.clearForTesting(level: 4)
+        for (i, k) in [MonsterKind.red, .green, .blue].enumerated() {
+            e.setHoleForTesting(floor: 2, col: 8 + i * 5, progress: 1.0)
+            e.spawnTestMonster(kind: k, floor: 2, col: 7 + i * 5, dirX: 1, speed: 90)
+            e.spawnTestMonster(kind: k, floor: 4, col: 10 + i * 4, dirX: 1, speed: 80)
+        }
+        e.setPlayerForTesting(floor: 0, col: 28, facing: -1)
+        for _ in 0 ..< 400 {
+            scene.debugPump(input: PlayerInput(), seconds: 1.0 / 60)
+            let trapped = e.monsters.filter { if case .trapped = $0.state { return true } else { return false } }.count
+            if trapped == 3 { break }
+        }
+        shoot("14_monsters")
+        scene.displayMode = .micro
+        shoot("14_monsters_micro")
+        scene.displayMode = .modern
+        // One on a ladder, seen from behind
+        for _ in 0 ..< 3000 {
+            scene.debugPump(input: PlayerInput(), seconds: 1.0 / 60)
+            if e.monsters.contains(where: { if case .climbing = $0.state { return abs($0.pos.y - ArenaSpec.floorY($0.floor)) > 40 } else { return false } }) { break }
+        }
+        shoot("15_monster_climbing")
+        // A green boss dropped only one floor: stunned, not killed
+        e.clearForTesting(level: 2)
+        e.setHoleForTesting(floor: 1, col: 12, progress: 1.0)
+        e.spawnTestMonster(kind: .green, floor: 1, col: 11, dirX: 1, speed: 95)
+        e.setPlayerForTesting(floor: 1, col: 13, facing: -1)
+        for i in 0 ..< 400 {
+            scene.debugPump(input: PlayerInput(fillHeld: i > 40), seconds: 1.0 / 60)
+            if e.monsters.contains(where: { if case .stunned = $0.state { return true } else { return false } }) { break }
+        }
+        scene.debugPump(input: PlayerInput(), seconds: 0.3)
+        shoot("16_monster_stunned")
         scene.debugPause()
         shoot("12_pause")
         scene.debugResume()

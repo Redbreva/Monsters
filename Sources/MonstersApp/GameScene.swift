@@ -644,7 +644,9 @@ final class GameScene {
             case .blue: tag = "blue"; retroTag = "retroBlue"
             }
             let mp = w(m.pos)
-            let flip: Float = m.dirX < 0 ? -1 : 1
+            var flip: Float = m.dirX < 0 ? -1 : 1
+            let mw: Float = retro ? 40 : 44
+            var mh: Float = retro ? 37 : 42
             let spriteName: String
             var drawY = mp.y + (retro ? 16.0 : 19.0)
             var drawX = mp.x
@@ -654,14 +656,19 @@ final class GameScene {
             case .patrolling:
                 // Stride frames follow the distance walked, so the feet don't skate.
                 let f = abs(Int(floor(m.pos.x / monsterStrideLength))) % 2
-                spriteName = retro ? "\(retroTag)\(f)" : "\(tag)\(f)"
+                let step = monsterFrame("walk", m.pos.x * Double(m.dirX) / MonsterFrames.walkCycle)
+                spriteName = retro ? "\(retroTag)\(f)" : "\(tag).\(step)"
             case .climbing:
                 // Drive climbing monsters by Y position so they animate up/down ladders instead of freezing.
                 let f = abs(Int(floor(m.pos.y / 14.0))) % 2
-                spriteName = retro ? "\(retroTag)\(f)" : "\(tag)\(f)"
+                spriteName = retro ? "\(retroTag)\(f)" : "\(tag).\(monsterFrame("climb", -m.pos.y / 28))"
+                if !retro { (mh, drawY, flip) = (61, mp.y + 21, 1) } // seen from behind
             case let .trapped(_, _, rem):
-                spriteName = retro ? "\(retroTag)Trapped" : "\(tag)Trapped"
-                drawY = mp.y + (retro ? 6.5 : 8.5)
+                // His legs hang below the hole and kick, faster when he is about to get out.
+                let kick = time * (rem < 1.5 ? 3.2 : 1.7)
+                spriteName = retro ? "\(retroTag)Trapped\(Int(kick * 2) % 2)" : "\(tag).\(monsterFrame("trap", kick))"
+                drawY = mp.y + (retro ? 6.5 : -1)
+                if !retro { mh = 61 }
                 drawX += sinf(t * (rem < 1.5 ? 45 : 22)) * (rem < 1.5 ? 2.5 : 1.2)
             case let .falling(startFloor, _, _, _):
                 spriteName = retro ? "\(retroTag)Fall" : "\(tag)Fall"
@@ -669,11 +676,9 @@ final class GameScene {
                 let fallen = Float(m.pos.y - ArenaSpec.floorY(startFloor))
                 rot = retro ? sinf(t * 14) * 0.18 : -flip * fallen * 0.018
             case .stunned:
-                spriteName = retro ? "\(retroTag)Stun" : "\(tag)Stun"
+                spriteName = retro ? "\(retroTag)Stun" : "\(tag).stun.0"
             }
 
-            let mw: Float = retro ? 40 : 44
-            let mh: Float = retro ? 37 : 42
             b.sprite(spriteName, x: drawX, y: drawY, w: mw * flip, h: mh, rotation: rot)
             if case .stunned = m.state {
                 b.sprite(retro ? "retroStunStars" : "stunStars", x: drawX, y: drawY + 24 + sinf(t * 8) * 2, w: 30, h: 15)
@@ -727,6 +732,12 @@ final class GameScene {
                 }
             }
         }
+    }
+
+    /// The frame of a Hi-Res monster animation after this many cycles, as "row.frame".
+    private func monsterFrame(_ row: String, _ cycles: Double) -> String {
+        let n = MonsterFrames.rows.first { $0.name == row }?.count ?? 1
+        return "\(row).\(min(n - 1, Int((cycles - floor(cycles)) * Double(n))))"
     }
 
     private func drawFloatingScores(into b: inout SpriteBatch) {

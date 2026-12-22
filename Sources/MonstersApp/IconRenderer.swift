@@ -27,7 +27,7 @@ enum IconRenderer {
         ctx.clip()
 
         // Deep orbital space gradient + twinkling stars
-        Art.linear(ctx, shape, [Art.rgb(0.02, 0.05, 0.14), Art.rgb(0.05, 0.10, 0.22), Art.rgb(0.02, 0.03, 0.07)],
+        Art.linear(ctx, shape, [Art.rgb(0.07, 0.15, 0.35), Art.rgb(0.13, 0.25, 0.50), Art.rgb(0.06, 0.11, 0.27)],
                    CGPoint(x: 0, y: S - inset), CGPoint(x: 0, y: inset), locations: [0, 0.55, 1])
 
         var rng = SplitMix(seed: 71)
@@ -95,8 +95,11 @@ enum IconRenderer {
         ctx.restoreGState()
 
         // Trapped Red Monster sunk in the middle trap breach (PS5 3D CG with procedural fallback)
-        if let redImg = Art.cgImage(named: "redTrapped") {
-            ctx.draw(redImg, in: CGRect(x: 422, y: 356, width: 200, height: 184))
+        if let data = Data(base64Encoded: MonsterFrames.icon) as CFData?, let src = CGImageSourceCreateWithData(data, nil),
+           let redImg = CGImageSourceCreateImageAtIndex(src, 0, nil) {
+            // Held at the waist by the deck, arms above it and legs hanging below, as in the game
+            ctx.interpolationQuality = .high
+            ctx.draw(redImg, in: CGRect(x: 409.5, y: 325, width: 225, height: 300))
         } else {
             ctx.saveGState()
             ctx.translateBy(x: 522, y: 432)

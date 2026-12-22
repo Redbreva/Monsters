@@ -251,23 +251,36 @@ enum RetroArt {
                 "...KKK....KKK...",
                 "................",
             ]
-            let trapped = [
-                ".H...H....H...H.",
-                ".K...KKKKKK...K.",
-                ".KBKBBBBBBBBKBK.",
-                "..KKBBEEBBEEBKK.",
-                "...KBBKYBBKYBBK.",
-                "...KBBBBBBBBBBK.",
-                "...KBBWWWWWWBBK.",
-                "...KBBKWKWKWBBK.",
-                "....KKBBBBBBKK..",
-                "......KKKKKK....",
+            // Stuck in a hole: the legs kick in the gap.
+            func trapped(_ legs: [String]) -> [String] {
+                [
+                    ".H...H....H...H.",
+                    ".K...KKKKKK...K.",
+                    ".KBKBBBBBBBBKBK.",
+                    "..KKBBEEBBEEBKK.",
+                    "...KBBKYBBKYBBK.",
+                    "...KBBBBBBBBBBK.",
+                    "...KBBWWWWWWBBK.",
+                    "...KBBKWKWKWBBK.",
+                    "....KKBBBBBBKK..",
+                ] + legs
+            }
+            let trapped0 = trapped([
+                ".....KKKKKKK....",
+                "....KBBKKBBK....",
+                "....KBBK.KBBK...",
+                "...KBBK..KBBK...",
+                "...KKK....KKK...",
                 "................",
+            ])
+            let trapped1 = trapped([
+                ".....KKKKKKK....",
+                ".....KBBKKBBK...",
+                "....KBBK.KBBK...",
+                "....KBBK..KBBK..",
+                "....KKK....KKK..",
                 "................",
-                "................",
-                "................",
-                "................",
-            ]
+            ])
             let fall = [
                 ".....KKKKKK.....",
                 "...KKBBBBBBKK...",
@@ -317,7 +330,8 @@ enum RetroArt {
             }
             add("\(tag)0", 64, 60, nil) { ctx in drawPixels(ctx, rows: map(m0), canvasW: 64, canvasH: 60) }
             add("\(tag)1", 64, 60, nil) { ctx in drawPixels(ctx, rows: map(m1), canvasW: 64, canvasH: 60) }
-            add("\(tag)Trapped", 64, 60, nil) { ctx in drawPixels(ctx, rows: map(trapped), canvasW: 64, canvasH: 60) }
+            add("\(tag)Trapped0", 64, 60, nil) { ctx in drawPixels(ctx, rows: map(trapped0), canvasW: 64, canvasH: 60) }
+            add("\(tag)Trapped1", 64, 60, nil) { ctx in drawPixels(ctx, rows: map(trapped1), canvasW: 64, canvasH: 60) }
             add("\(tag)Fall", 64, 60, nil) { ctx in drawPixels(ctx, rows: map(fall), canvasW: 64, canvasH: 60) }
             add("\(tag)Stun", 64, 60, nil) { ctx in drawPixels(ctx, rows: map(stun), canvasW: 64, canvasH: 60) }
         }

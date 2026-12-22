@@ -163,10 +163,24 @@ enum Art {
         for kind in [MonsterArtKind.red, .green, .blue] {
             let tag = kind.tag
             addHiRes("\(tag)0", 240, 220, fallbackDesign: CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .walk0) }
-            addHiRes("\(tag)1", 240, 220, fallbackDesign: CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .walk1) }
-            addHiRes("\(tag)Trapped", 240, 220, fallbackDesign: CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .trapped) }
             addHiRes("\(tag)Fall", 240, 220, fallbackDesign: CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .fall) }
-            addHiRes("\(tag)Stun", 240, 220, fallbackDesign: CGSize(width: 50, height: 46)) { ctx in drawMonster(ctx, kind: kind, pose: .stun) }
+        }
+        // Their animations: "<colour>.<row>.<frame>"
+        for (tag, b64) in MonsterFrames.sheets {
+            guard let data = Data(base64Encoded: b64) as CFData?, let src = CGImageSourceCreateWithData(data, nil),
+                  let sheet = CGImageSourceCreateImageAtIndex(src, 0, nil) else { continue }
+            let w = MonsterFrames.cellWidth
+            var y = 0
+            for row in MonsterFrames.rows {
+                for i in 0 ..< row.count {
+                    guard let img = sheet.cropping(to: CGRect(x: i * w, y: y, width: w, height: row.height)) else { continue }
+                    add("\(tag).\(row.name).\(i)", w, row.height, nil) { ctx in
+                        ctx.interpolationQuality = .high
+                        ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: row.height))
+                    }
+                }
+                y += row.height
+            }
         }
         add("monsterEyeGlow", 200, 184, CGSize(width: 50, height: 46), drawMonsterEyeGlow)
         add("stunStars", 128, 64, CGSize(width: 40, height: 20), drawStunStars)
