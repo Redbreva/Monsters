@@ -1,6 +1,6 @@
 ---
 title: Monsters
-subtitle: macOS Native Edition — Version 2.4
+subtitle: macOS Native Edition — Version 2.5
 cover: ../02_level1.png
 cover_alt: Monsters Level 1 Acorn Cyan Steel in Hi-Res
 palette: 37474F 5F7D8C ECEFF1
@@ -79,7 +79,7 @@ The keyboard always works. When a DualSense or Xbox controller is connected, pre
 
 # Display, Audio & Saves
 
-- **Display Modes:** Press **F12** (or **⌘G**) at any time to switch between **Hi-Res** (EVA Space Miner with gold visor and plasma spade, riveted steel girders, glowing plasma-cut holes, ringed gas giant, HDR bloom, dynamic lighting) and **BBC Micro** (authentic 8-bit pixel sprites on jet black with nearest-neighbour scaling and MODE 2 block title).
+- **Display Modes:** Press **F12** (or **⌘G**) at any time to switch between **Hi-Res** (EVA Space Miner with gold visor and plasma spade, riveted steel girders, glowing plasma-cut holes, ringed gas giant, HDR bloom, dynamic lighting) and **BBC Micro** (authentic 8-bit pixel sprites on jet black with nearest-neighbour scaling and MODE 2 block title). The first time you play, the game starts in the BBC Micro picture; after that it starts in whichever you used last.
 - **Audio:** Real-time 48 kHz synthesis featuring an octave-lower A-minor orbital theme, warm filtered triangle and sine voices, trapped-monster alerts, digging/filling sounds, and cascading fall whistles.
 - **High Scores:** Top 8 scores with 3-letter initials are saved automatically to `~/Library/Application Support/Monsters/highscores.json`.
 

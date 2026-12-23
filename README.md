@@ -1,4 +1,4 @@
-# Monsters (*Space Panic* Edition) — v2.4
+# Monsters (*Space Panic* Edition) — v2.5
 
 A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Monsters** (*Space Panic* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
@@ -24,15 +24,22 @@ The game is played in a fixed 4:3 picture over a strip of twelve red BBC Micro f
 
 | Release | What | Files |
 |---|---|---|
-| **v2.4** | Current version (this code): new monster and Space Miner animation | `Monsters-v2.4-macOS-arm64.dmg`, `Monsters-v2.4-macOS-arm64.zip` |
-| **v2.3** | Previous release: the BBC frame and function-key strip | `Monsters-v2.3-macOS-arm64.dmg`, `Monsters-v2.3-macOS-arm64.zip` |
+| **v2.5** | Remembered display (this code) | `Monsters-v2.5-macOS-arm64.dmg`, `Monsters-v2.5-macOS-arm64.zip` |
+| **v2.4** | New monster and Space Miner animation | `Monsters-v2.4-macOS-arm64.dmg`, `Monsters-v2.4-macOS-arm64.zip` |
+| **v2.3** | The BBC frame and function-key strip | `Monsters-v2.3-macOS-arm64.dmg`, `Monsters-v2.3-macOS-arm64.zip` |
 | **v2.2** | Earlier release | `Monsters-v2.2-macOS-arm64.dmg`, `Monsters-v2.2-macOS-arm64.zip` |
 | **v2.1** | Earlier release | `Monsters-v2.1-macOS-arm64.dmg`, `Monsters-v2.1-macOS-arm64.zip` |
 | **v2.0** | Earlier release | `Monsters-v2.0-macOS-arm64.dmg`, `Monsters-v2.0-macOS-arm64.zip` |
 
 All are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Monsters.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.4
+## What's New in v2.5
+
+- **The game remembers your display**: it now starts in the BBC Micro picture the first time (it always started in Hi-Res), then in whichever you last chose with `F12`.
+
+The game is unchanged.
+
+## What Was New in v2.4
 
 - **Trapped monsters have legs**: a monster stuck in a hole now hangs through the girder with its legs kicking below and its arms waving, faster as it is about to get out. The BBC Micro monsters kick too.
 - **A proper monster walk**: 12 frames in which the legs swap over, matched to the distance covered so the feet stay put on the floor.
@@ -42,7 +49,7 @@ All are on the [Releases](../../releases) page. The app is ad hoc signed, not no
 - **New app icon**: a lighter background, and the whole monster.
 - **Mac polish**: a **Game** menu with **Pause / Resume (F2)** and **End Current Game (F11)**, and a redesigned user guide.
 
-## What's New in v2.3
+## What Was New in v2.3
 
 - **The BBC frame**: a fixed 4:3 picture (1024 × 768) over a strip of twelve red BBC function keys. The window is 1024 × 832 and keeps its shape when resized, with black bars round it. The side panels, the grid and the in-game menus have gone.
 - **Score line**: SCORE, HIGH and LEVEL along the top of the picture; spare miners, the level's name, the monsters left and the oxygen gauge along the bottom.
@@ -131,7 +138,7 @@ open ~/Developer/Builds/Monsters/Monsters.app
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/`):
 
 ```zsh
-./package_release.sh 2.4
+./package_release.sh 2.5
 ```
 
 ### Render Screenshots & Icon

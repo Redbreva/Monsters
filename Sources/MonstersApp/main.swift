@@ -115,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
         window.makeFirstResponder(view)
 
         scene = GameScene(renderer: r, audio: audio, input: input)
+        scene?.restoreDisplayMode()
         scene.host = self
         view.scene = scene
         audio.start()
