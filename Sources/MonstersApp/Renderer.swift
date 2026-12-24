@@ -1,3 +1,4 @@
+import BBCFrame
 import Metal
 import MetalKit
 import simd
@@ -68,6 +69,8 @@ final class FrameData {
     var worldXform = SIMD4<Float>(0, 0, 1, 1)
     var hudXform = SIMD4<Float>(0, 0, 1, 1)
     var composite = CompositeUniforms()
+    /// The title page: the picture is blurred a little behind the lettering.
+    var soft = false
     /// The function-key strip, drawn after the picture's effects, in the whole target.
     var overlay: [SpriteInstance] = []
     var overlayXform = SIMD4<Float>(0, 0, 1, 1)
@@ -84,6 +87,7 @@ final class FrameData {
 
 final class Renderer {
     let device: MTLDevice
+    private lazy var titleBlur = TitleBlur(device: device)
     let queue: MTLCommandQueue
     let atlas: Atlas
     private(set) var atlasTexture: MTLTexture!
@@ -244,7 +248,7 @@ final class Renderer {
             ? (x: Int(frame.picturePx.x), y: Int(frame.picturePx.y), w: Int(frame.picturePx.z), h: Int(frame.picturePx.w))
             : (x: 0, y: 0, w: target.width, h: target.height)
         ensureTargets(width: pic.w, height: pic.h)
-        guard let sceneTex else { return }
+        guard var sceneTex else { return }
 
         inflight.wait()
         cb.addCompletedHandler { [inflight] _ in inflight.signal() }
@@ -269,7 +273,7 @@ final class Renderer {
         rp.colorAttachments[0].loadAction = .clear
         rp.colorAttachments[0].storeAction = .store
         rp.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
-        if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
+        if var enc = cb.makeRenderCommandEncoder(descriptor: rp) {
             if var tu = frame.terrain, let sdfTexture {
                 enc.setRenderPipelineState(terrainPSO)
                 enc.setFragmentBytes(&tu, length: MemoryLayout<TerrainUniforms>.stride, index: 0)
@@ -286,6 +290,17 @@ final class Renderer {
                 var x = frame.worldXform
                 enc.setVertexBytes(&x, length: 16, index: 1)
                 enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: worldCount)
+            }
+            if frame.soft {
+                enc.endEncoding()
+                sceneTex = titleBlur.encode(sceneTex, in: cb)
+                rp.colorAttachments[0].texture = sceneTex
+                rp.colorAttachments[0].loadAction = .load
+                guard let lettering = cb.makeRenderCommandEncoder(descriptor: rp) else { return }
+                enc = lettering
+                enc.setRenderPipelineState(spritePSO)
+                enc.setFragmentTexture(atlasTexture, index: 0)
+                enc.setFragmentSamplerState(mipSampler, index: 0)
             }
             if hudCount > 0 {
                 var x = frame.hudXform

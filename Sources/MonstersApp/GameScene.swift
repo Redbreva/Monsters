@@ -118,6 +118,7 @@ final class GameScene {
 
     func startGame() {
         controllerSession.clearPauseBanner()
+        input.dropStartKeys()
         engine.startNewGame()
         input.clearAll()
         effects.reset()
@@ -488,6 +489,7 @@ final class GameScene {
         frame.worldXform = SIMD4(c.x, c.y, 2 / viewW, 2 / viewH)
         let W = Float(viewPoints.width), H = Float(viewPoints.height)
         frame.hudXform = SIMD4(W / 2, H / 2, 2 / W, 2 / H)
+        frame.soft = isTitle && !isRetro
         frame.terrain = backdropUniforms(cam: c, viewW: viewW, viewH: viewH)
 
         var world = SpriteBatch(atlas: atlas)
@@ -866,7 +868,7 @@ final class GameScene {
     private func drawTitle(into h: inout SpriteBatch, W: Float, H: Float) {
         let s = H / 768
         // The F5-F7 pages have a solid background of their own, so the girders don't show through.
-        h.rect(x: 0, y: 24 * s, w: W, h: H - 68 * s, color: page == .none ? RGBA(0, 0, 0, 0.55) : color(0.02, 0.022, 0.035))
+        h.rect(x: 0, y: 24 * s, w: W, h: H - 68 * s, color: page == .none ? RGBA(0, 0, 0, isRetro ? 0.55 : TitleBackdrop.linearFade) : color(0.02, 0.022, 0.035))
         drawScoreLine(into: &h, W: W, H: H)
         drawBottomBand(into: &h, W: W, H: H)
         switch page {

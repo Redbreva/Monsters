@@ -1,4 +1,4 @@
-# Monsters (*Space Panic* Edition) — v2.5
+# Monsters (*Space Panic* Edition) — v2.6
 
 A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Monsters** (*Space Panic* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
@@ -24,7 +24,8 @@ The game is played in a fixed 4:3 picture over a strip of twelve red BBC Micro f
 
 | Release | What | Files |
 |---|---|---|
-| **v2.5** | Remembered display (this code) | `Monsters-v2.5-macOS-arm64.dmg`, `Monsters-v2.5-macOS-arm64.zip` |
+| **v2.6** | Clearer title page and a clean start (this code) | `Monsters-v2.6-macOS-arm64.dmg`, `Monsters-v2.6-macOS-arm64.zip` |
+| **v2.5** | Remembered display | `Monsters-v2.5-macOS-arm64.dmg`, `Monsters-v2.5-macOS-arm64.zip` |
 | **v2.4** | New monster and Space Miner animation | `Monsters-v2.4-macOS-arm64.dmg`, `Monsters-v2.4-macOS-arm64.zip` |
 | **v2.3** | The BBC frame and function-key strip | `Monsters-v2.3-macOS-arm64.dmg`, `Monsters-v2.3-macOS-arm64.zip` |
 | **v2.2** | Earlier release | `Monsters-v2.2-macOS-arm64.dmg`, `Monsters-v2.2-macOS-arm64.zip` |
@@ -33,7 +34,12 @@ The game is played in a fixed 4:3 picture over a strip of twelve red BBC Micro f
 
 All are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Monsters.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.5
+## What's New in v2.6
+
+- **A clearer title page**: the lettering stands on dark panels, and in Hi-Res the scene behind it is darker and a little out of focus.
+- **A clean start**: the key or button that starts a game is no longer also taken as your first move or shot in it.
+
+## What Was New in v2.5
 
 - **The game remembers your display**: it now starts in the BBC Micro picture the first time (it always started in Hi-Res), then in whichever you last chose with `F12`.
 
@@ -138,7 +144,7 @@ open ~/Developer/Builds/Monsters/Monsters.app
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Monsters/dist/`):
 
 ```zsh
-./package_release.sh 2.5
+./package_release.sh 2.6
 ```
 
 ### Render Screenshots & Icon

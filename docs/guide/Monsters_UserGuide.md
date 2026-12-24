@@ -1,6 +1,6 @@
 ---
 title: Monsters
-subtitle: macOS Native Edition — Version 2.5
+subtitle: macOS Native Edition — Version 2.6
 cover: ../02_level1.png
 cover_alt: Monsters Level 1 Acorn Cyan Steel in Hi-Res
 palette: 37474F 5F7D8C ECEFF1
