@@ -884,29 +884,40 @@ final class GameScene {
         if isRetro {
             let g = BBCTitle.green, c = BBCTitle.cyan
             // The block letters on their own black, as the BBC drew them, so the girders behind don't show between them.
-            let p = min(13 * s, logoW / 63)
-            h.rect(x: W / 2 - logoW / 2 - 16 * s, y: ly - 5.5 * p, w: logoW + 32 * s, h: 10 * p, color: black)
+            TitlePanel.bbcTitle("MONSTERS", into: &h, cx: W / 2, cy: ly, width: logoW, maxPixel: 13 * s, scale: s)
             BBCTitle.draw("MONSTERS", into: &h, cx: W / 2, cy: ly, width: logoW, maxPixel: 13 * s, rows: [g, g, g, g, c, c, c, c])
         } else {
             h.sprite("dot", x: W / 2, y: ly, w: logoW * 1.35, h: logoH * 1.5, color: glow(color(0.25, 0.88, 1.0), 0.22))
             h.sprite("logo", x: W / 2, y: ly, w: logoW, h: logoH)
         }
-        h.text("DIG THE TRAPS.  DROP THE HORDE.", x: W / 2, y: ly - logoH * 0.62, size: 17 * s, style: textStyle, align: .center,
-               color: color(0.76, 0.94, 1.0), tracking: (isRetro ? 3 : 5.5) * s)
+        // Each line of text on its own translucent black, so girders and ladders don't run through it.
+        let tag = "DIG THE TRAPS.  DROP THE HORDE.", tagY = ly - logoH * 0.62, tagTracking = (isRetro ? 3 : 5.5) * s
+        TitlePanel.line(into: &h, cx: W / 2, y: tagY, width: h.textWidth(tag, size: 17 * s, style: textStyle, tracking: tagTracking), size: 17 * s, scale: s, style: panel)
+        h.text(tag, x: W / 2, y: tagY, size: 17 * s, style: textStyle, align: .center, color: color(0.76, 0.94, 1.0), tracking: tagTracking)
 
         let blink: Float = Int(time * 2) % 2 == 0 ? 1 : 0.55
         // The prompt and the top three sit in the gaps between the girders behind them.
-        h.glowText("PRESS SPACE OR F1 TO PLAY", x: W / 2, y: H * 0.329, size: 25 * s, style: isRetro ? .mono : .display, color: gold * blink,
+        let press = "PRESS SPACE OR F1 TO PLAY", pressStyle: FontStyle = isRetro ? .mono : .display
+        TitlePanel.line(into: &h, cx: W / 2, y: H * 0.329, width: h.textWidth(press, size: 25 * s, style: pressStyle, tracking: 3 * s), size: 25 * s, scale: s, style: panel)
+        h.glowText(press, x: W / 2, y: H * 0.329, size: 25 * s, style: pressStyle, color: gold * blink,
                    glowStrength: isRetro ? 0 : 0.3, tracking: 3 * s)
+        let shown = min(engine.highScoreStore.entries.count, 3)
+        if shown > 0 { TitlePanel.rows(into: &h, cx: W / 2, first: H * 0.219, last: H * 0.219 - Float(shown - 1) * 24 * s, width: 268 * s, scale: s, style: panel) }
         for (i, e) in engine.highScoreStore.entries.prefix(3).enumerated() {
             let y = H * 0.219 - Float(i) * 24 * s
             h.text("\(i + 1).", x: W / 2 - 110 * s, y: y, size: 18 * s, style: .mono, color: labelBlue)
             h.text(e.initials, x: W / 2 - 70 * s, y: y, size: 18 * s, style: .mono, color: ink)
             h.text("\(e.score)", x: W / 2 + 110 * s, y: y, size: 18 * s, style: .mono, align: .right, color: ink)
         }
-        h.text("F5 HIGH SCORES   ·   F6 CONTROLS   ·   F7 SCORING", x: W / 2, y: H * 0.07, size: 14 * s, style: textStyle, align: .center,
+        let hint = "F5 HIGH SCORES   ·   F6 CONTROLS   ·   F7 SCORING"
+        TitlePanel.line(into: &h, cx: W / 2, y: H * 0.07, width: h.textWidth(hint, size: 14 * s, style: textStyle, tracking: 1 * s), size: 14 * s, scale: s, style: panel)
+        h.text(hint, x: W / 2, y: H * 0.07, size: 14 * s, style: textStyle, align: .center,
                color: grey, tracking: 1 * s)
     }
+
+    /// Behind title text: 70% black in Hi-Res; solid black in the BBC Micro picture, whose field is already
+    /// black, so girders and ladders stop cleanly at the panel's edge.
+    private var panel: TitlePanel.Style { .standard(bbc: isRetro) }
 
     private func pageHeading(_ title: String, into h: inout SpriteBatch, W: Float, H: Float) {
         let s = H / 768
