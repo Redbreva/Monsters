@@ -320,7 +320,7 @@ final class GameScene {
     private func updatePaused() {
         audio.trappedOn = false
         let m = input.menu()
-        if m.pause || m.back || input.consumeControllerPauseEdge() { resume() }
+        if m.pause || m.back { resume() }
     }
 
     private func updateEntry() {
@@ -345,7 +345,7 @@ final class GameScene {
 
     private func updatePlaying(_ dt: Double) {
         let m = input.menu()
-        if m.pause || input.consumeControllerPauseEdge() {
+        if m.pause {
             pauseIfPlaying()
             return
         }

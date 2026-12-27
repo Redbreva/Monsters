@@ -236,18 +236,6 @@ final class InputManager {
         return MonstersCore.PlayerInput(moveX: moveX, moveY: moveY, digHeld: digHeld, fillHeld: fillHeld, smartActionHeld: smartHeld)
     }
 
-    func consumeControllerPauseEdge() -> Bool {
-        guard controllerEnabled, let pad = controllerMonitor.extendedGamepad else { return false }
-        let now = pad.buttonMenu.isPressed
-        let was = prevButtons["gp_menu"] ?? false
-        prevButtons["gp_menu"] = now
-        if now && !was {
-            lastDevice = controller.map(Self.kind(of:)) ?? .gamepad
-            return true
-        }
-        return false
-    }
-
     func menu() -> MenuInput {
         var m = MenuInput()
         m.up = wasPressed(K.up) || wasPressed(K.w)
